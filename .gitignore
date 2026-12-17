@@ -61,3 +61,7 @@ build/
 sonix-player/build_host_direct/
 sonix-player/build_target_direct/
 sonix-player/sonix_player*_direct
+sonix-player/usr
+
+# Ignore the scan_folders.txt file created when running on the host system for testing
+sonix-player/scan_folders.txt
