@@ -223,6 +223,7 @@ bool audio_output_is_bluetooth(void);
 // frames of their own and hand them over for the player to put out.
 //
 // Stop local playback before calling begin(): one PCM takes one writer.
+// Only the thread that successfully began a stream may write to or end it.
 // Frames are interleaved in the format `bits` asked for, and `count` is frames,
 // not bytes -- in 32-bit stereo a frame is eight bytes.
 // ---------------------------------------------------------------------------
@@ -241,8 +242,8 @@ bool audio_external_begin(int sample_rate, int channels, int bits);
 // quarters of a second behind what sends to them.
 bool audio_external_begin_latency(int sample_rate, int channels, int bits, int buffer_ms);
 
-// begin_latency() for a source that gives the output up to anyone: the
-// metronome. It does not share a PCM another source holds (that one is asked
+// begin_latency() for a source that gives the output up to anyone, such as
+// the metronome or the noise generator. It does not share a PCM another source holds (that one is asked
 // back first, and false comes back if it is not), and a later begin() from any
 // other source sets audio_external_wanted() and waits for it to end before
 // opening its own.
