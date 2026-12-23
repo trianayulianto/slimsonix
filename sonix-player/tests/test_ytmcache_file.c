@@ -32,8 +32,9 @@ int __wrap_usleep(useconds_t us) {
 
 // Only REMINT scripts a successful re-mint; every other scenario keeps the
 // old behaviour (DENIED still fails on the first 403).
-bool ytm_track_stream(long id, ytm_stream_t *out) {
+bool ytm_track_stream(long id, ytm_stream_t *out, void (*on_refused)(void)) {
 	(void)id;
+	(void)on_refused;
 	if (scenario != REMINT) {
 		return false;
 	}

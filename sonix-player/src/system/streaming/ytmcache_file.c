@@ -96,7 +96,7 @@ static bool fetch_range(download_t *d, long from, long to, bool refill, char **p
 		if (status == 403 && remints_left > 0) {
 			remints_left--;
 			ytm_stream_t *fresh = malloc(sizeof(*fresh)); // kilobytes of signed URLs: not for a small stack
-			bool reminted = fresh && ytm_track_stream(d->track_id, fresh) && fresh->kind == YTM_STREAM_FILE &&
+			bool reminted = fresh && ytm_track_stream(d->track_id, fresh, NULL) && fresh->kind == YTM_STREAM_FILE &&
 							strcmp(fresh->mime, d->stream.mime) == 0 && fresh->content_length == d->input_total;
 			if (reminted) {
 				fprintf(stderr, "ytmcache: %ld range %ld-%ld got 403, re-minted the stream URL (%d left)\n",

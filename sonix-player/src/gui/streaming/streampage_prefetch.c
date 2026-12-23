@@ -34,6 +34,14 @@ bool streampage_prefetch_superseded(streampage_prefetch_t *p, long id) {
 
 // The same-id retry pause: a track that just failed is not charged at once.
 // The provider's pause is what keeps this off a tight loop.
+static uint32_t retry_ms(const streampage_prefetch_t *p) {
+	uint32_t wait = STREAMPAGE_PREFETCH_RETRY_MS;
+	for (int i = 1; i < p->failures && wait < STREAMPAGE_PREFETCH_RETRY_MAX_MS; i++) {
+		wait *= 2;
+	}
+	return wait;
+}
+
 static void retry_later(streampage_prefetch_t *p) {
 	p->ops->retry_pause(p->ops->user);
 }
@@ -50,7 +58,7 @@ bool streampage_prefetch_serve(streampage_prefetch_t *p) {
 		return false;
 	}
 
-	if (id == p->failed_id && (uint32_t)(ops->tick(user) - p->failed_ms) < STREAMPAGE_PREFETCH_RETRY_MS) {
+	if (id == p->failed_id && (uint32_t)(ops->tick(user) - p->failed_ms) < retry_ms(p)) {
 		retry_later(p);
 		return true;
 	}
@@ -97,8 +105,12 @@ bool streampage_prefetch_serve(streampage_prefetch_t *p) {
 		ops->log_failed(user, id);
 		p->failed_id = id;
 		p->failed_ms = ops->tick(user);
-	} else if (p->failed_id == id) {
-		p->failed_id = 0;
+		p->failures++;
+	} else {
+		p->failures = 0;
+		if (p->failed_id == id) {
+			p->failed_id = 0;
+		}
 	}
 
 	// However it went, this request has been served: the watchdog recomputes on

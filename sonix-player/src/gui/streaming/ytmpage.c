@@ -1096,6 +1096,12 @@ static void prefetch_urgent(const char *wanted_path) {
 // sidecar files (tags and cover), so everything is ready by the time its turn
 // comes.
 static bool prepare_track(const ytm_track_t *track, char *path, size_t size) {
+	// The track asked for may have been the one whose download was waited for:
+	// it is on the card now, with its tags, and there is nothing to ask.
+	if (ytmcache_find(track->id, path, size)) {
+		return true;
+	}
+
 	// On the heap, not the stack: the struct carries the signed segment URLs
 	// and runs to just under three kilobytes, which is a lot on a service
 	// thread's stack (ytm.h says so, and it is that function's only usage
@@ -1104,7 +1110,7 @@ static bool prepare_track(const ytm_track_t *track, char *path, size_t size) {
 	if (!stream) {
 		return false;
 	}
-	if (!ytm_track_stream(track->id, stream)) {
+	if (!ytm_track_stream(track->id, stream, NULL)) {
 		free(stream);
 		return false;
 	}
@@ -1160,16 +1166,73 @@ static bool prepare_track(const ytm_track_t *track, char *path, size_t size) {
 	return true;
 }
 
+static void refused_async(void *user) {
+	(void)user;
+	toast_plain("ytm_refusing_retry");
+}
+
+static void on_refused(void) { gui_post(refused_async, NULL); }
+
+typedef struct {
+	long id;
+	char path[512];
+} history_job_t;
+
+// The addresses the account's play history is reported to come with the player
+// answer, which a track already on the card starts without. Asked for beside
+// playback: ytmstats takes them up whenever they arrive.
+static void *history_main(void *arg) {
+	history_job_t *job = arg;
+	thread_be_background("ytm history");
+	ytm_stream_t *stream = calloc(1, sizeof(*stream));
+	if (stream && ytm_track_stream(job->id, stream, NULL)) {
+		ytmstats_arm(job->path, stream->play_url, stream->watch_url);
+	}
+	free(stream);
+	free(job);
+	return NULL;
+}
+
+static void arm_history(long id, const char *path) {
+	if (!ytm_logged_in()) {
+		return;
+	}
+	history_job_t *job = calloc(1, sizeof(*job));
+	if (!job) {
+		return;
+	}
+	job->id = id;
+	snprintf(job->path, sizeof(job->path), "%s", path);
+	pthread_t thread;
+	if (pthread_create(&thread, NULL, history_main, job) != 0) {
+		free(job);
+		return;
+	}
+	pthread_detach(thread);
+}
+
 // Cached mode: resolves the tapped track and downloads it as far as the
 // prebuffer. False with result_error set when it cannot be played.
 static bool start_cached(const ytm_track_t *track, char *path, size_t size, char *mime, size_t mime_size) {
+	// Already on the card in full: nothing to ask the service for.
+	if (ytmcache_find(track->id, path, size)) {
+		const char *dot = strrchr(path, '.');
+		snprintf(mime, mime_size, "%s",
+				 dot && strcmp(dot, ".opus") == 0  ? "audio/opus"
+				 : dot && strcmp(dot, ".m4a") == 0 ? "audio/mp4"
+												   : "audio/aac");
+		arm_history(track->id, path);
+		ytmcache_note_played(path);
+		return true;
+	}
+
 	ytm_stream_t *stream = calloc(1, sizeof(*stream));
 	if (!stream) {
 		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
 		return false;
 	}
 
-	if (!ytm_track_stream(track->id, stream)) {
+	if (!ytm_track_stream(track->id, stream, on_refused)) {
 		const char *why = ytm_last_error();
 		snprintf(result_error, sizeof(result_error), "%s", why && why[0] ? why : tr("download_failed"));
 		free(stream);

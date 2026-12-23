@@ -9,7 +9,7 @@
 // Background prefetch scheduling for the streaming pages (YouTube Music).
 //
 // One instance per page: its own mutex, condition variable and detached worker.
-// The shared part is the state machine -- lazy start, wake, the 4-second
+// The shared part is the state machine -- lazy start, wake, the growing
 // same-id retry, the idle wait and the completion bookkeeping. The provider
 // keeps the typed lookup, the URL/manifest resolution and the actual download
 // (see the ops below), plus its cache and its resume callback.
@@ -21,6 +21,9 @@
 //     cache start (zero means "nothing queued", not "do not finish this").
 
 #define STREAMPAGE_PREFETCH_RETRY_MS 4000
+// The pause doubles with every failure in a row, whichever the track, up to
+// this: a service that is refusing is left alone.
+#define STREAMPAGE_PREFETCH_RETRY_MAX_MS 64000
 
 typedef enum {
 	STREAMPAGE_PREFETCH_OK = 0,
@@ -63,6 +66,7 @@ struct streampage_prefetch {
 	bool started;
 	long failed_id;
 	uint32_t failed_ms;
+	int failures; // in a row
 };
 
 void streampage_prefetch_init(streampage_prefetch_t *p, const streampage_prefetch_ops_t *ops);

@@ -112,9 +112,11 @@ static __thread http_op_t *resolver_op; // scoped to ytm_track_stream_op, includ
 // The visitor id YouTube hands every anonymous client (responseContext.
 // visitorData). A player request without one is far more likely to meet "Sign
 // in to confirm you're not a bot"; with one it looks like the same visitor
-// that just searched. Taken from every catalogue answer, renewed on refusal.
+// that just searched. Kept for as long as it works and sent with the anonymous
+// catalogue calls too, as a browser does; renewed on refusal.
 static char visitor_id[256];
 static pthread_mutex_t visitor_lock = PTHREAD_MUTEX_INITIALIZER;
+static void current_visitor(char *out, size_t size);
 
 const char *ytm_last_error(void) { return last_error; }
 
@@ -526,6 +528,14 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 			free(body);
 			return false;
 		}
+		// Signed in, the account says who is asking.
+		char visitor_now[256] = "";
+		if (!signed_request) {
+			current_visitor(visitor_now, sizeof(visitor_now));
+		}
+		if (visitor_now[0] && n > 0 && (size_t)n < AUTH_HEADERS_MAX) {
+			snprintf(headers + n, AUTH_HEADERS_MAX - (size_t)n, "X-Goog-Visitor-Id: %s\r\n", visitor_now);
+		}
 		req.op = resolver_op;
 		bool ok = http_request(url, &req, text, &len, YTM_BODY_LIMIT, YTM_TIMEOUT_SECS, &status);
 		if (!ok || !*text) {
@@ -570,7 +580,9 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 	int rc = json_get(doc, json_root(doc), "responseContext");
 	if (rc >= 0 && json_obj_str(doc, rc, "visitorData", visitor, sizeof(visitor)) && visitor[0]) {
 		pthread_mutex_lock(&visitor_lock);
-		snprintf(visitor_id, sizeof(visitor_id), "%s", visitor);
+		if (!visitor_id[0]) {
+			snprintf(visitor_id, sizeof(visitor_id), "%s", visitor);
+		}
 		pthread_mutex_unlock(&visitor_lock);
 	}
 	return true;
@@ -1797,7 +1809,73 @@ static __thread const char *last_stream_client;
 
 const char *ytm_last_stream_client(void) { return last_stream_client; }
 
-static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char *after_client) {
+enum { CLIENTS = sizeof(PLAYER_CLIENTS) / sizeof(PLAYER_CLIENTS[0]) };
+
+// The client that answered last, tried first the next time.
+static int last_good_client = -1;
+
+static int client_index(const char *name) {
+	for (int i = 0; name && i < CLIENTS; i++) {
+		if (strcmp(PLAYER_CLIENTS[i].name, name) == 0) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// The clients in the order to ask them, as indexes. The configured order, names
+// separated by commas, with the one that answered last moved to the front.
+//
+// With `after` the order starts just past that client instead and ends with it:
+// a renewal that repeats the client whose URL just ran out draws the same
+// capped URL again, and going back to the last good one every time would only
+// ever try two of them.
+static int client_order(int after, int order[CLIENTS]) {
+	int listed[CLIENTS];
+	int clients = 0;
+	char list[128];
+	snprintf(list, sizeof(list), "%s", player_clients);
+	char *save = NULL;
+	for (char *name = strtok_r(list, ", ", &save); name && clients < CLIENTS; name = strtok_r(NULL, ", ", &save)) {
+		int i = client_index(name);
+		if (i >= 0) {
+			listed[clients++] = i;
+		}
+	}
+	int first = 0;
+	int good = last_good_client;
+	for (int c = 0; c < clients; c++) {
+		if (after >= 0 && listed[c] == after) {
+			first = (c + 1) % clients;
+			break;
+		}
+		if (after < 0 && listed[c] == good) {
+			memmove(listed + 1, listed, (size_t)c * sizeof(listed[0]));
+			listed[0] = good;
+			break;
+		}
+	}
+	for (int c = 0; c < clients; c++) {
+		order[c] = listed[(first + c) % clients];
+	}
+	return clients;
+}
+
+// A pause between two attempts, cut short when the resolution is cancelled.
+static void resolver_pause(int ms) {
+	for (; ms > 0 && !http_op_cancelled(resolver_op); ms -= 20) {
+		usleep(20 * 1000);
+	}
+}
+
+static bool is_refusal(const char *reason) { return strstr(reason, "bot") || strstr(reason, "LOGIN"); }
+
+// Refusals taken for one track before giving up, and the pause before each new
+// attempt, which grows: asking again at once is part of what gets refused.
+#define REFUSALS_MAX 6
+#define REFUSAL_PAUSE_MS 250
+
+static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char *after_client, void (*on_refused)(void)) {
 	clear_error();
 	memset(out, 0, sizeof(*out));
 	last_stream_client = NULL;
@@ -1807,65 +1885,58 @@ static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char 
 		return false;
 	}
 
-	// The configured order: names separated by commas. With `after_client`
-	// the order rotates to start just past it, so a renewal that repeats the
-	// client whose URL just ran out draws the same capped URL again: the
-	// next client gets the first attempt instead.
-	char names[8][32];
-	int count = 0;
-	char list[128];
-	snprintf(list, sizeof(list), "%s", player_clients);
-	char *save = NULL;
-	for (char *name = strtok_r(list, ", ", &save); name && count < 8; name = strtok_r(NULL, ", ", &save)) {
-		snprintf(names[count], sizeof(names[count]), "%.31s", name);
-		count++;
+	int after = client_index(after_client);
+	if (after >= 0 && last_good_client == after) {
+		last_good_client = -1; // its address stopped being served
 	}
-	int start = 0;
-	if (after_client) {
-		for (int i = 0; i < count; i++) {
-			if (!strcmp(names[i], after_client)) {
-				start = (i + 1) % count;
-				break;
-			}
-		}
-	}
-
+	int order[CLIENTS];
+	int clients = client_order(after, order);
 	char reason[200] = "";
-	for (int pass = 0; pass < count; pass++) {
-		const char *name = names[(start + pass) % count];
-		for (size_t i = 0; i < sizeof(PLAYER_CLIENTS) / sizeof(PLAYER_CLIENTS[0]); i++) {
-			if (strcmp(PLAYER_CLIENTS[i].name, name) != 0) {
-				continue;
+	int refusals = 0;
+	for (int c = 0; c < clients; c++) {
+		const player_client_t *client = &PLAYER_CLIENTS[order[c]];
+		// Two visitor ids per client: some ids land in an A/B test that
+		// refuses everything, a new one does not (Morphe does the same).
+		for (int attempt = 0; attempt < 2 && refusals < REFUSALS_MAX; attempt++) {
+			if (http_op_cancelled(resolver_op)) {
+				return false;
 			}
-			// Up to three visitor ids per client: some ids land in an A/B test
-			// that refuses everything, a new one does not (Morphe does the same).
-			for (int attempt = 0; attempt < 3; attempt++) {
-				if (http_op_cancelled(resolver_op)) return false;
-				char visitor[8];
-				current_visitor(visitor, sizeof(visitor));
-				if (!visitor[0]) {
-					renew_visitor();
-				}
-				if (try_player(&PLAYER_CLIENTS[i], video_id, out, reason, sizeof(reason))) {
-					printf("ytmusic: %s via %s, %ld bytes\n", video_id, name, out->content_length);
-					last_stream_client = PLAYER_CLIENTS[i].name;
-					return true;
-				}
-				if (!resolver_op) printf("ytmusic: %s refused by %s: %s\n", video_id, name, reason);
-				if (!strstr(reason, "bot") && !strstr(reason, "LOGIN")) {
-					break; // not a visitor problem: the next client may do better
-				}
-				if (http_op_cancelled(resolver_op)) return false;
+			char visitor[8];
+			current_visitor(visitor, sizeof(visitor));
+			if (!visitor[0]) {
 				renew_visitor();
 			}
+			if (try_player(client, video_id, out, reason, sizeof(reason))) {
+				printf("ytmusic: %s via %s, %ld bytes\n", video_id, client->name, out->content_length);
+				last_good_client = order[c];
+				last_stream_client = client->name;
+				return true;
+			}
+			if (!resolver_op) {
+				printf("ytmusic: %s refused by %s: %s\n", video_id, client->name, reason);
+			}
+			if (!is_refusal(reason)) {
+				break; // not a visitor problem: the next client may do better
+			}
+			if (refusals++ == 0 && on_refused) {
+				on_refused();
+			}
+			if (refusals < REFUSALS_MAX) {
+				resolver_pause(refusals * REFUSAL_PAUSE_MS);
+			}
+			if (http_op_cancelled(resolver_op)) {
+				return false;
+			}
+			renew_visitor();
 		}
 	}
-	set_error("%s", reason[0] ? reason : tr("ytm_no_track_address"));
+	// YouTube's own words ask for a sign-in, which playback here does not use.
+	set_error("%s", !reason[0] ? tr("ytm_no_track_address") : is_refusal(reason) ? tr("ytm_refusing") : reason);
 	return false;
 }
 
-bool ytm_track_stream(long track_id, ytm_stream_t *out) {
-	return ytm_track_stream_after(track_id, out, NULL);
+bool ytm_track_stream(long track_id, ytm_stream_t *out, void (*on_refused)(void)) {
+	return ytm_track_stream_after(track_id, out, NULL, on_refused);
 }
 
 bool ytm_dash_segment_url(const ytm_stream_t *stream, int number, char *out, size_t size) {
@@ -2197,14 +2268,14 @@ char *ytm_lyrics(const char *video_id, char *source, size_t source_size) {
 
 bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op) {
 	resolver_op = op;
-	bool ok = ytm_track_stream_after(id, out, NULL);
+	bool ok = ytm_track_stream_after(id, out, NULL, NULL);
 	resolver_op = NULL;
 	return ok;
 }
 
 bool ytm_track_stream_op_from(long id, ytm_stream_t *out, http_op_t *op, const char *after_client) {
 	resolver_op = op;
-	bool ok = ytm_track_stream_after(id, out, after_client);
+	bool ok = ytm_track_stream_after(id, out, after_client, NULL);
 	resolver_op = NULL;
 	return ok;
 }

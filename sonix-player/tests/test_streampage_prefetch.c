@@ -249,6 +249,32 @@ static void test_failure_retry(void) {
 	CHECK(f.prepared_id == 8);
 }
 
+// Every failure in a row doubles the pause, up to the limit; a success resets it.
+static void test_failure_backoff(void) {
+	fake_t f;
+	streampage_prefetch_t p;
+	setup(&f, &p, 7);
+	f.prepare_ok = false;
+	CHECK(streampage_prefetch_serve(&p));
+	uint32_t wait = STREAMPAGE_PREFETCH_RETRY_MS;
+	for (int i = 0; i < 8; i++) {
+		int before = f.prepare_calls;
+		uint32_t failed = f.now;
+		set_want(&f, 7);
+		f.now = failed + wait - 1;
+		CHECK(streampage_prefetch_serve(&p));
+		CHECK(f.prepare_calls == before);
+		f.now = failed + wait;
+		CHECK(streampage_prefetch_serve(&p));
+		CHECK(f.prepare_calls == before + 1);
+		wait = wait * 2 > STREAMPAGE_PREFETCH_RETRY_MAX_MS ? STREAMPAGE_PREFETCH_RETRY_MAX_MS : wait * 2;
+	}
+	f.prepare_ok = true;
+	set_want(&f, 8);
+	CHECK(streampage_prefetch_serve(&p));
+	CHECK(p.failures == 0);
+}
+
 // An id that is no longer in the typed list is dropped and does not resume.
 static void test_not_found(void) {
 	fake_t f;
@@ -316,6 +342,7 @@ int main(void) {
 	test_lookup_cancel_zero();
 	test_start_switch_to_b();
 	test_failure_retry();
+	test_failure_backoff();
 	test_not_found();
 	test_matching_active_id();
 	test_stale_not_downloading();

@@ -270,7 +270,10 @@ typedef struct {
 // The struct is large (kilobytes of signed URLs: DASH ones run past five
 // hundred characters each, and the two history URLs are of the same order).
 // The caller allocates it, and it must not go on the stack of a small thread.
-bool ytm_track_stream(long track_id, ytm_stream_t *out);
+//
+// `on_refused`, when given, is called from this thread the first time YouTube
+// turns the request away; more attempts follow, and they take seconds.
+bool ytm_track_stream(long track_id, ytm_stream_t *out, void (*on_refused)(void));
 bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op);
 // As ytm_track_stream_op, but the configured client order starts after
 // `after_client` (wrapping around): a re-mint that repeats the client whose
