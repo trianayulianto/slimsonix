@@ -250,6 +250,7 @@ typedef struct {
 	char url[YTM_URL_MAX];
 	long content_length; // bytes, from the player response; 0 when unknown
 	char user_agent[200]; // the client the URL was issued to: googlevideo checks it
+	int client;			  // that client, for ytm_stream_again()
 
 	// YTM_STREAM_DASH
 	char init_url[YTM_URL_MAX];
@@ -283,6 +284,11 @@ bool ytm_track_stream_op_from(long id, ytm_stream_t *out, http_op_t *op, const c
 // The client that produced the last successful resolution on this thread,
 // or NULL when none has. For the renewal rotation above.
 const char *ytm_last_stream_client(void);
+
+// A new address for a stream whose current one stopped being served part way
+// through. True with `stream` pointing at the very same bytes, so the download
+// can carry on where it was. Blocks.
+bool ytm_stream_again(long track_id, ytm_stream_t *stream);
 
 // The URL of a DASH segment: `media_template` with $Number$ substituted. False
 // when it does not fit.

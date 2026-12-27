@@ -44,7 +44,11 @@
 #ifndef YTM_MUSIC_API
 #define YTM_MUSIC_API "https://music.youtube.com/youtubei/v1/"
 #endif
-#define YTM_PLAYER_API "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false"
+#ifndef YTM_APP_API
+#define YTM_APP_API "https://youtubei.googleapis.com/youtubei/v1/"
+#endif
+#define YTM_PLAYER_API YTM_APP_API "player?prettyPrint=false"
+#define YTM_VISITOR_API YTM_APP_API "visitor_id?prettyPrint=false&fields=responseContext.visitorData"
 
 #define WEB_REMIX_VERSION_DEFAULT "1.20251110.03.00"
 #define WEB_REMIX_UA                                                                                           \
@@ -52,7 +56,7 @@
 	"Safari/537.36"
 
 #define COVER_PX_DEFAULT 320
-#define AUTH_HEADERS_MAX (YTM_AUTH_COOKIE_MAX + 512)
+#define AUTH_HEADERS_MAX (YTM_AUTH_COOKIE_MAX + 1712) // with room for a visitor id
 
 // The two names the account session can be dropped in as. See
 // ytm_import_session(). ytmusicapi writes browser.json; the longer name is
@@ -110,13 +114,15 @@ static __thread char last_error[256];
 static __thread http_op_t *resolver_op; // scoped to ytm_track_stream_op, including visitor refresh
 
 // The visitor id YouTube hands every anonymous client (responseContext.
-// visitorData). A player request without one is far more likely to meet "Sign
-// in to confirm you're not a bot"; with one it looks like the same visitor
-// that just searched. Kept for as long as it works and sent with the anonymous
-// catalogue calls too, as a browser does; renewed on refusal.
-static char visitor_id[256];
+// visitorData), sent back with the anonymous catalogue calls as a browser
+// does. The player clients have their own, see "visitors" further down.
+// Short ones have 44 characters and long ones close to 500. One that is cut
+// off is refused every time, so an id that does not fit is not used at all.
+#define VISITOR_MAX 1200
+static char visitor_id[VISITOR_MAX];
 static pthread_mutex_t visitor_lock = PTHREAD_MUTEX_INITIALIZER;
 static void current_visitor(char *out, size_t size);
+static void load_visitors(void);
 
 const char *ytm_last_error(void) { return last_error; }
 
@@ -235,7 +241,8 @@ bool ytm_key_for(long id, char *out, size_t size) {
 
 #define SESSION_FILE "ytmusic_session.ini"
 
-static void session_path(char *out, size_t size) {
+// `name` in the folder of the configuration file, empty when there is none.
+static void state_path(const char *name, char *out, size_t size) {
 	out[0] = '\0';
 	const char *cfg = config_path();
 	if (!cfg || !cfg[0]) {
@@ -243,16 +250,16 @@ static void session_path(char *out, size_t size) {
 	}
 	const char *slash = strrchr(cfg, '/');
 	if (slash) {
-		snprintf(out, size, "%.*s/%s", (int)(slash - cfg), cfg, SESSION_FILE);
+		snprintf(out, size, "%.*s/%s", (int)(slash - cfg), cfg, name);
 	} else {
-		snprintf(out, size, "%s", SESSION_FILE);
+		snprintf(out, size, "%s", name);
 	}
 }
 
 // Called with session_lock held.
 static void save_session_locked(void) {
 	char path[600], tmp[640];
-	session_path(path, sizeof(path));
+	state_path(SESSION_FILE, path, sizeof(path));
 	if (!path[0]) {
 		return;
 	}
@@ -270,7 +277,7 @@ static void save_session_locked(void) {
 
 static void load_session(void) {
 	char path[600];
-	session_path(path, sizeof(path));
+	state_path(SESSION_FILE, path, sizeof(path));
 	FILE *f = path[0] ? fopen(path, "r") : NULL;
 	if (!f) {
 		return;
@@ -311,7 +318,7 @@ void ytm_init(void) {
 	snprintf(hl, sizeof(hl), "%s", config_get("ytmusic", "hl", "en"));
 	snprintf(gl, sizeof(gl), "%s", config_get("ytmusic", "gl", ""));
 	snprintf(player_clients, sizeof(player_clients), "%s",
-			 config_get("ytmusic", "player_clients", "visionos,visionos_102,android_vr"));
+			 config_get("ytmusic", "player_clients", "visionos,visionos_0_1,visionos_102,android_vr"));
 	cover_px = (int)config_get_int("ytmusic", "cover_size", COVER_PX_DEFAULT);
 	quality = (int)config_get_int("ytmusic", "quality", YTM_QUALITY_OPUS160) == YTM_QUALITY_AAC128 ? YTM_QUALITY_AAC128
 																							   : YTM_QUALITY_OPUS160;
@@ -320,6 +327,7 @@ void ytm_init(void) {
 	}
 
 	load_session();
+	load_visitors();
 
 	printf("ytmusic: %s, player clients %s\n", ytm_logged_in() ? "cookie session" : "anonymous",
 		   player_clients);
@@ -529,7 +537,7 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 			return false;
 		}
 		// Signed in, the account says who is asking.
-		char visitor_now[256] = "";
+		char visitor_now[VISITOR_MAX] = "";
 		if (!signed_request) {
 			current_visitor(visitor_now, sizeof(visitor_now));
 		}
@@ -576,9 +584,10 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 		*text = NULL;
 		return false;
 	}
-	char visitor[256] = "";
+	char visitor[VISITOR_MAX] = "";
 	int rc = json_get(doc, json_root(doc), "responseContext");
-	if (rc >= 0 && json_obj_str(doc, rc, "visitorData", visitor, sizeof(visitor)) && visitor[0]) {
+	if (rc >= 0 && json_obj_str(doc, rc, "visitorData", visitor, sizeof(visitor)) && visitor[0] &&
+		strlen(visitor) < sizeof(visitor) - 1) {
 		pthread_mutex_lock(&visitor_lock);
 		if (!visitor_id[0]) {
 			snprintf(visitor_id, sizeof(visitor_id), "%s", visitor);
@@ -588,24 +597,10 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 	return true;
 }
 
-// A fresh visitor id: any cheap catalogue call hands one out.
-static void renew_visitor(void) {
-	char *text = NULL;
-	json_doc_t doc;
-	pthread_mutex_lock(&visitor_lock);
-	visitor_id[0] = '\0';
-	pthread_mutex_unlock(&visitor_lock);
-	if (music_call("browse", NULL, "\"browseId\":\"FEmusic_home\"", &text, &doc)) {
-		json_free(&doc);
-		free(text);
-	}
-}
-
-static void current_visitor(char *out, size_t size) {
-	pthread_mutex_lock(&visitor_lock);
-	// URL-decoded: the id arrives percent-encoded ("...%3D%3D").
+// The id arrives percent-encoded ("...%3D%3D") and is sent decoded.
+static void decode_visitor(const char *in, char *out, size_t size) {
 	size_t n = 0;
-	for (const char *p = visitor_id; *p && n + 1 < size; p++) {
+	for (const char *p = in; *p && n + 1 < size; p++) {
 		if (p[0] == '%' && isxdigit((unsigned char)p[1]) && isxdigit((unsigned char)p[2])) {
 			char hex[3] = {p[1], p[2], 0};
 			out[n++] = (char)strtol(hex, NULL, 16);
@@ -615,6 +610,11 @@ static void current_visitor(char *out, size_t size) {
 		}
 	}
 	out[n] = '\0';
+}
+
+static void current_visitor(char *out, size_t size) {
+	pthread_mutex_lock(&visitor_lock);
+	decode_visitor(visitor_id, out, size);
 	pthread_mutex_unlock(&visitor_lock);
 }
 
@@ -1669,48 +1669,191 @@ int ytm_start_mix(long track_id, ytm_track_t *out, int max) {
 
 typedef struct {
 	const char *name;
-	const char *context; // the "client" object
+	const char *number;	 // X-YouTube-Client-Name
+	const char *version; // the same as in `context`
+	const char *context; // the "client" object, left open
 	const char *agent;
+	bool media_cut; // its addresses stop being served after the first megabyte
 } player_client_t;
 
 static const player_client_t PLAYER_CLIENTS[] = {
-	{"visionos",
+	{"visionos", "101", "1.03",
 	 "{\"clientName\":\"VISIONOS\",\"clientVersion\":\"1.03\",\"deviceMake\":\"Apple\",\"deviceModel\":"
 	 "\"RealityDevice17,1\",\"osName\":\"visionOS\",\"osVersion\":\"26.6.1\"",
-	 "com.google.visionosyoutube/1.03 (RealityDevice17,1; U; CPU visionOS 26_6_1 like Mac OS X; en_US) gzip"},
-	{"visionos_102",
+	 "com.google.visionosyoutube/1.03 (RealityDevice17,1; U; CPU visionOS 26_6_1 like Mac OS X; en_US) gzip", false},
+	{"visionos_102", "101", "1.02",
 	 "{\"clientName\":\"VISIONOS\",\"clientVersion\":\"1.02\",\"deviceMake\":\"Apple\",\"deviceModel\":"
 	 "\"RealityDevice14,1\",\"osName\":\"visionOS\",\"osVersion\":\"26.6.1\"",
-	 "com.google.visionosyoutube/1.02 (RealityDevice14,1; U; CPU visionOS 26_6_1 like Mac OS X; en_US) gzip"},
-	{"android_music",
+	 "com.google.visionosyoutube/1.02 (RealityDevice14,1; U; CPU visionOS 26_6_1 like Mac OS X; en_US) gzip", false},
+	{"visionos_0_1", "101", "0.1",
+	 "{\"clientName\":\"VISIONOS\",\"clientVersion\":\"0.1\",\"deviceMake\":\"Apple\",\"deviceModel\":"
+	 "\"RealityDevice14,1\",\"osName\":\"VISION_OS\",\"osVersion\":\"1.3\",\"platform\":\"MOBILE\"",
+	 "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_6) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 "
+	 "Safari/605.1.15",
+	 false},
+	{"android_music", "21", "7.12.52",
 	 "{\"clientName\":\"ANDROID_MUSIC\",\"clientVersion\":\"7.12.52\",\"deviceMake\":\"Google\",\"deviceModel\":"
 	 "\"Pixel 8\",\"osName\":\"Android\",\"osVersion\":\"14\"",
-	 "com.google.android.apps.youtube.music/7.12.52 (Linux; U; Android 14) gzip"},
-	{"android_vr",
+	 "com.google.android.apps.youtube.music/7.12.52 (Linux; U; Android 14) gzip", false},
+	{"android_vr", "28", "1.64.34",
 	 "{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.64.34\",\"deviceMake\":\"Pico\",\"deviceModel\":"
 	 "\"A8110\",\"osName\":\"Android\",\"osVersion\":\"10\",\"androidSdkVersion\":29",
-	 "com.google.android.apps.youtube.vr.pico/1.64.34 (Linux; U; Android 10; en_US; A8110 Build/5.13.7)"},
-	{"android_vr_old",
+	 "com.google.android.apps.youtube.vr.pico/1.64.34 (Linux; U; Android 10; en_US; A8110 Build/5.13.7)", true},
+	{"android_vr_old", "28", "1.62.27",
 	 "{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.62.27\",\"deviceMake\":\"Oculus\",\"deviceModel\":"
 	 "\"Quest 3\",\"osName\":\"Android\",\"osVersion\":\"12L\",\"androidSdkVersion\":32",
 	 "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user "
-	 "Build/SQ3A.220605.009.A1) gzip"},
+	 "Build/SQ3A.220605.009.A1) gzip",
+	 true},
 };
+enum { CLIENTS = sizeof(PLAYER_CLIENTS) / sizeof(PLAYER_CLIENTS[0]) };
 
-// Asks one client. True with `out` filled when an itag 251 or 140 with a plain URL
-// came back. `reason` gets YouTube's own words when it refused.
-static bool try_player(const player_client_t *c, const char *video_id, ytm_stream_t *out, char *reason,
-					   size_t reason_size) {
-	char visitor[256];
-	current_visitor(visitor, sizeof(visitor));
-	char body[1400];
+// --- visitors --------------------------------------------------------------
+//
+// Each player client keeps a visitor id of its own, asked for as that client:
+// one id shown by several clients looks like a bot (Morphe does the same).
+// YouTube decides per id whether a client works, and the decision stays with
+// the id, so a good one is kept on the card and a bad one is replaced.
+
+#define VISITORS_FILE "ytmusic_visitors.ini"
+#define VISITOR_LIFE_SECS (30L * 24 * 60 * 60)
+
+typedef struct {
+	char id[VISITOR_MAX];
+	long since; // wall clock, for the file
+} visitor_t;
+static visitor_t visitors[CLIENTS]; // under visitor_lock
+
+// Goes into a header and a JSON string as it is.
+static bool visitor_valid(const char *id) {
+	return id[0] && strlen(id) < VISITOR_MAX - 1 && strspn(id, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_=") == strlen(id);
+}
+
+static void load_visitors(void) {
+	char path[600];
+	state_path(VISITORS_FILE, path, sizeof(path));
+	FILE *f = path[0] ? fopen(path, "r") : NULL;
+	if (!f) {
+		return;
+	}
+	long now = (long)time(NULL);
+	static char line[VISITOR_MAX + 80]; // called once, at start
+	while (fgets(line, sizeof(line), f)) {
+		char name[32], id[VISITOR_MAX];
+		long since = 0;
+		if (sscanf(line, "%31s %ld %1199s", name, &since, id) != 3 || !visitor_valid(id) || since > now ||
+			now - since > VISITOR_LIFE_SECS) {
+			continue;
+		}
+		for (int i = 0; i < CLIENTS; i++) {
+			if (strcmp(PLAYER_CLIENTS[i].name, name) == 0) {
+				snprintf(visitors[i].id, sizeof(visitors[i].id), "%s", id);
+				visitors[i].since = since;
+			}
+		}
+	}
+	fclose(f);
+}
+
+// Call with visitor_lock held.
+static void save_visitors(void) {
+	char path[600], tmp[640];
+	state_path(VISITORS_FILE, path, sizeof(path));
+	if (!path[0]) {
+		return;
+	}
+	snprintf(tmp, sizeof(tmp), "%s.tmp", path);
+	FILE *f = fopen(tmp, "w");
+	if (!f) {
+		return;
+	}
+	for (int i = 0; i < CLIENTS; i++) {
+		if (visitors[i].id[0]) {
+			fprintf(f, "%s %ld %s\n", PLAYER_CLIENTS[i].name, visitors[i].since, visitors[i].id);
+		}
+	}
+	bool ok = fclose(f) == 0;
+	if (!ok || rename(tmp, path) != 0) {
+		remove(tmp);
+	}
+}
+
+static void client_headers(const player_client_t *c, const char *visitor, char *out, size_t size) {
+	snprintf(out, size,
+			 "User-Agent: %s\r\nX-YouTube-Client-Name: %s\r\nX-YouTube-Client-Version: %s\r\n"
+			 "X-Goog-Api-Format-Version: 2\r\n%s%s%s",
+			 c->agent, c->number, c->version, visitor[0] ? "X-Goog-Visitor-Id: " : "", visitor, visitor[0] ? "\r\n" : "");
+}
+
+// The visitor id of client `index`, a new one when it has none. `refused` is an
+// id not to be given back again, NULL for none. Empty when none could be had: a
+// request without one is still worth trying.
+static void client_visitor(int index, const char *refused, char *out, size_t size) {
+	visitor_t *v = &visitors[index];
+	pthread_mutex_lock(&visitor_lock);
+	if (refused && strcmp(v->id, refused) == 0) {
+		v->id[0] = '\0';
+	}
+	snprintf(out, size, "%s", v->id);
+	pthread_mutex_unlock(&visitor_lock);
+	if (out[0]) {
+		return; // the one it has, or one another thread put there meanwhile
+	}
+
+	const player_client_t *c = &PLAYER_CLIENTS[index];
+	char body[700], headers[700];
+	snprintf(body, sizeof(body), "{\"context\":{\"client\":%s,\"hl\":\"%s\",\"gl\":\"%s\"}}}", c->context, hl, region());
+	client_headers(c, "", headers, sizeof(headers));
+	http_req_t req = {0};
+	req.method = "POST";
+	req.body = body;
+	req.content_type = "application/json";
+	req.extra_headers = headers;
+	req.op = resolver_op;
+	char *text = NULL;
+	size_t len = 0;
+	int status = 0;
+	json_doc_t doc;
+	if (http_request(YTM_VISITOR_API, &req, &text, &len, 64 * 1024, YTM_TIMEOUT_SECS, &status) && text &&
+		json_parse(text, &doc)) {
+		char raw[VISITOR_MAX] = "", id[VISITOR_MAX];
+		json_obj_str(&doc, json_get(&doc, json_root(&doc), "responseContext"), "visitorData", raw, sizeof(raw));
+		decode_visitor(raw, id, sizeof(id));
+		if (strlen(raw) < sizeof(raw) - 1 && visitor_valid(id)) {
+			snprintf(out, size, "%s", id);
+			pthread_mutex_lock(&visitor_lock);
+			snprintf(v->id, sizeof(v->id), "%s", id);
+			v->since = (long)time(NULL);
+			save_visitors();
+			pthread_mutex_unlock(&visitor_lock);
+		}
+		json_free(&doc);
+	}
+	free(text);
+}
+
+// --- asking ----------------------------------------------------------------
+
+typedef enum {
+	PLAYER_OK,		  // `out` is filled
+	PLAYER_MARKED,	  // it is, but the visitor id is in the test whose streams stop after a minute
+	PLAYER_TURNED_AWAY, // this connection was refused: the same question on a new one often passes
+	PLAYER_BAD_VISITOR, // the visitor id was refused
+	PLAYER_FAILED,	  // no network, or nothing here for this client
+} player_answer_t;
+
+// Asks one client for an itag 251 or 140 with a plain URL. `reason` gets
+// YouTube's own words when there is none.
+static player_answer_t try_player(int index, const char *visitor, const char *video_id, ytm_stream_t *out, char *reason,
+								  size_t reason_size) {
+	const player_client_t *c = &PLAYER_CLIENTS[index];
+	char body[VISITOR_MAX + 1000];
 	snprintf(body, sizeof(body),
 			 "{\"context\":{\"client\":%s,\"visitorData\":\"%s\",\"hl\":\"%s\",\"gl\":\"%s\"}},\"videoId\":\"%s\","
 			 "\"contentCheckOk\":true,\"racyCheckOk\":true}",
 			 c->context, visitor, hl, region(), video_id);
-	char headers[700];
-	snprintf(headers, sizeof(headers), "User-Agent: %s\r\nX-Goog-Api-Format-Version: 2\r\n%s%s%s", c->agent,
-			 visitor[0] ? "X-Goog-Visitor-Id: " : "", visitor, visitor[0] ? "\r\n" : "");
+	char headers[VISITOR_MAX + 700];
+	client_headers(c, visitor, headers, sizeof(headers));
 
 	http_req_t req = {0};
 	req.method = "POST";
@@ -1725,94 +1868,108 @@ static bool try_player(const player_client_t *c, const char *video_id, ytm_strea
 	if (!http_request(YTM_PLAYER_API, &req, &text, &len, YTM_BODY_LIMIT, YTM_TIMEOUT_SECS, &status) || !text) {
 		free(text);
 		snprintf(reason, reason_size, "%s", tr("ytm_cannot_reach_ytm"));
-		return false;
+		return PLAYER_FAILED;
 	}
 
-	bool found = false;
 	json_doc_t doc;
 	// Each attempt starts clean: a failed client's URLs must not linger into
 	// the answer of the one that works.
 	out->play_url[0] = '\0';
 	out->watch_url[0] = '\0';
-	if (json_parse(text, &doc)) {
-		int root = json_root(&doc);
-		// The length the service states for the track. Kept here because the
-		// list row a track was picked from does not always carry one, and a
-		// track playing from a file that is still being written needs it for
-		// the clock and the bar (see ytmcache_duration_secs).
-		int vd = json_get(&doc, root, "videoDetails");
-		if (vd >= 0) {
-			out->duration_secs = (int)json_obj_long(&doc, vd, "lengthSeconds", 0);
-		}
-		// Where to report the play once it starts (ytmstats.c). Absent for
-		// some clients; then the track simply goes unreported.
-		int play = json_path(&doc, root, "playbackTracking.videostatsPlaybackUrl.baseUrl");
-		if (play >= 0) {
-			json_str(&doc, play, out->play_url, sizeof(out->play_url));
-		}
-		int watch = json_path(&doc, root, "playbackTracking.videostatsWatchtimeUrl.baseUrl");
-		if (watch >= 0) {
-			json_str(&doc, watch, out->watch_url, sizeof(out->watch_url));
-		}
-		char state[32] = "";
-		int ps = json_get(&doc, root, "playabilityStatus");
-		json_obj_str(&doc, ps, "status", state, sizeof(state));
-		if (strcmp(state, "OK") != 0) {
-			char why[200] = "";
-			json_obj_str(&doc, ps, "reason", why, sizeof(why));
-			snprintf(reason, reason_size, "%s", why[0] ? why : state);
-		}
-		// The chosen stream first, the other one when this track lacks it.
-		int formats = json_path(&doc, root, "streamingData.adaptiveFormats");
-		int wanted[2] = {251, 140};
-		if (quality == YTM_QUALITY_AAC128) {
-			wanted[0] = 140;
-			wanted[1] = 251;
-		}
-		for (int w = 0; w < 2 && !found; w++) {
-			for (int i = 0; i < json_len(&doc, formats) && !found; i++) {
-				int f = json_at(&doc, formats, i);
-				if (json_obj_long(&doc, f, "itag", 0) != wanted[w]) {
-					continue;
-				}
-				if (!json_obj_str(&doc, f, "url", out->url, sizeof(out->url)) || !out->url[0]) {
-					continue; // ciphered: not for us
-				}
-				char cl[24] = "";
-				json_obj_str(&doc, f, "contentLength", cl, sizeof(cl));
-				out->content_length = strtol(cl, NULL, 10);
-				out->kind = YTM_STREAM_FILE;
-				if (wanted[w] == 251) {
-					snprintf(out->mime, sizeof(out->mime), "audio/opus");
-					snprintf(out->codecs, sizeof(out->codecs), "opus");
-					out->sample_rate = 48000;
-				} else {
-					snprintf(out->mime, sizeof(out->mime), "audio/aac");
-					snprintf(out->codecs, sizeof(out->codecs), "mp4a.40.2");
-					out->sample_rate = (int)json_obj_long(&doc, f, "audioSampleRate", 44100);
-				}
-				out->bit_depth = 16;
-				snprintf(out->user_agent, sizeof(out->user_agent), "%s", c->agent);
-				found = true;
-			}
-		}
-		json_free(&doc);
-	} else {
+	if (!json_parse(text, &doc)) {
+		free(text);
 		snprintf(reason, reason_size, "%s", tr("ytm_unreadable_reply"));
+		return PLAYER_FAILED;
 	}
+
+	player_answer_t answer = PLAYER_FAILED;
+	int root = json_root(&doc);
+	// The length the service states for the track. Kept here because the
+	// list row a track was picked from does not always carry one, and a
+	// track playing from a file that is still being written needs it for
+	// the clock and the bar (see ytmcache_duration_secs).
+	int vd = json_get(&doc, root, "videoDetails");
+	if (vd >= 0) {
+		out->duration_secs = (int)json_obj_long(&doc, vd, "lengthSeconds", 0);
+	}
+	// Where to report the play once it starts (ytmstats.c). Absent for
+	// some clients; then the track simply goes unreported.
+	int play = json_path(&doc, root, "playbackTracking.videostatsPlaybackUrl.baseUrl");
+	if (play >= 0) {
+		json_str(&doc, play, out->play_url, sizeof(out->play_url));
+	}
+	int watch = json_path(&doc, root, "playbackTracking.videostatsWatchtimeUrl.baseUrl");
+	if (watch >= 0) {
+		json_str(&doc, watch, out->watch_url, sizeof(out->watch_url));
+	}
+	char state[32] = "";
+	int ps = json_get(&doc, root, "playabilityStatus");
+	json_obj_str(&doc, ps, "status", state, sizeof(state));
+	if (strcmp(state, "OK") != 0) {
+		char why[200] = "";
+		json_obj_str(&doc, ps, "reason", why, sizeof(why));
+		if (why[0] || state[0]) {
+			snprintf(reason, reason_size, "%s", why[0] ? why : state);
+		} else {
+			snprintf(reason, reason_size, tr("ytm_answered_with"), status);
+		}
+		if (!state[0]) {
+			answer = PLAYER_BAD_VISITOR; // HTTP 400, or an answer with nothing in it
+		} else if (strcmp(state, "LOGIN_REQUIRED") == 0) {
+			answer = strstr(why, "age") ? PLAYER_FAILED : PLAYER_TURNED_AWAY;
+		} else if (strcmp(state, "UNPLAYABLE") == 0) {
+			answer = PLAYER_TURNED_AWAY; // what the oldest client is told instead
+		}
+	}
+	// The chosen stream first, the other one when this track lacks it.
+	int formats = json_path(&doc, root, "streamingData.adaptiveFormats");
+	int wanted[2] = {251, 140};
+	if (quality == YTM_QUALITY_AAC128) {
+		wanted[0] = 140;
+		wanted[1] = 251;
+	}
+	bool found = false;
+	for (int w = 0; w < 2 && !found; w++) {
+		for (int i = 0; i < json_len(&doc, formats) && !found; i++) {
+			int f = json_at(&doc, formats, i);
+			if (json_obj_long(&doc, f, "itag", 0) != wanted[w]) {
+				continue;
+			}
+			if (!json_obj_str(&doc, f, "url", out->url, sizeof(out->url)) || !out->url[0]) {
+				continue; // ciphered: not for us
+			}
+			char cl[24] = "";
+			json_obj_str(&doc, f, "contentLength", cl, sizeof(cl));
+			out->content_length = strtol(cl, NULL, 10);
+			out->kind = YTM_STREAM_FILE;
+			if (wanted[w] == 251) {
+				snprintf(out->mime, sizeof(out->mime), "audio/opus");
+				snprintf(out->codecs, sizeof(out->codecs), "opus");
+				out->sample_rate = 48000;
+			} else {
+				snprintf(out->mime, sizeof(out->mime), "audio/aac");
+				snprintf(out->codecs, sizeof(out->codecs), "mp4a.40.2");
+				out->sample_rate = (int)json_obj_long(&doc, f, "audioSampleRate", 44100);
+			}
+			out->bit_depth = 16;
+			snprintf(out->user_agent, sizeof(out->user_agent), "%s", c->agent);
+			out->client = index;
+			answer = strstr(out->url, "pcm2=yes") ? PLAYER_MARKED : PLAYER_OK;
+			found = true;
+		}
+	}
+	json_free(&doc);
 	free(text);
-	return found;
+	return answer;
 }
+
+// The client that answered last, tried first the next time.
+static int last_good_client = -1;
 
 // The client that produced the last successful resolution on this thread.
 static __thread const char *last_stream_client;
 
 const char *ytm_last_stream_client(void) { return last_stream_client; }
-
-enum { CLIENTS = sizeof(PLAYER_CLIENTS) / sizeof(PLAYER_CLIENTS[0]) };
-
-// The client that answered last, tried first the next time.
-static int last_good_client = -1;
 
 static int client_index(const char *name) {
 	for (int i = 0; name && i < CLIENTS; i++) {
@@ -1868,12 +2025,100 @@ static void resolver_pause(int ms) {
 	}
 }
 
-static bool is_refusal(const char *reason) { return strstr(reason, "bot") || strstr(reason, "LOGIN"); }
+static long uptime_secs(void) {
+	struct timespec t;
+	clock_gettime(CLOCK_MONOTONIC, &t);
+	return (long)t.tv_sec;
+}
 
-// Refusals taken for one track before giving up, and the pause before each new
-// attempt, which grows: asking again at once is part of what gets refused.
-#define REFUSALS_MAX 6
-#define REFUSAL_PAUSE_MS 250
+// YouTube turns away part of the connections of its app clients, whoever is
+// asking. The same question on a new connection passes, more so once the TLS
+// session is resumed (tls.c), so it is repeated at once and only then is the
+// visitor id doubted. The first client gets two repeats and a second visitor
+// id; the ones after it are there for when it is the client that fails.
+// Client order, repeats and visitor handling follow InnerTubeX
+// (github.com/MetrolistGroup/innertubex) and Morphe.
+#define FIRST_CLIENT_REPEATS 2
+#define NEXT_CLIENT_REPEATS 1
+#define REPEAT_PAUSE_MS 120
+// When a new visitor id did not help either, the network is what is being
+// refused, and a new id for every track would only make that worse.
+#define NEW_VISITOR_REST_SECS (5 * 60)
+static long new_visitor_after;
+
+static bool ask_players(const char *video_id, ytm_stream_t *out, int after, void (*on_refused)(void)) {
+	if (after >= 0 && last_good_client == after) {
+		last_good_client = -1; // its address stopped being served
+	}
+	int order[CLIENTS];
+	int clients = client_order(after, order);
+	char reason[200] = "";
+	bool refused = false;
+	for (int c = 0; c < clients; c++) {
+		int index = order[c];
+		const char *name = PLAYER_CLIENTS[index].name;
+		char visitor[VISITOR_MAX];
+		client_visitor(index, NULL, visitor, sizeof(visitor));
+		for (int id = 0; id < 2; id++) {
+			player_answer_t answer = PLAYER_FAILED;
+			int repeats = c == 0 ? FIRST_CLIENT_REPEATS : NEXT_CLIENT_REPEATS;
+			for (int n = 0; n <= repeats; n++) {
+				if (n > 0) {
+					resolver_pause(REPEAT_PAUSE_MS);
+				}
+				if (http_op_cancelled(resolver_op)) {
+					return false;
+				}
+				answer = try_player(index, visitor, video_id, out, reason, sizeof(reason));
+				if (answer != PLAYER_TURNED_AWAY) {
+					break;
+				}
+				if (!resolver_op) {
+					printf("ytmusic: %s turned away by %s: %s\n", video_id, name, reason);
+				}
+			}
+
+			bool may_replace = c == 0 && id == 0 && uptime_secs() >= new_visitor_after;
+			if (answer == PLAYER_OK || (answer == PLAYER_MARKED && !may_replace)) {
+				printf("ytmusic: %s via %s, %ld bytes\n", video_id, name, out->content_length);
+				if (!PLAYER_CLIENTS[index].media_cut) {
+					last_good_client = index;
+				}
+				last_stream_client = name;
+				return true;
+			}
+			if (http_op_cancelled(resolver_op)) {
+				return false;
+			}
+			if (answer == PLAYER_FAILED) {
+				if (!resolver_op) {
+					printf("ytmusic: %s not from %s: %s\n", video_id, name, reason);
+				}
+				break; // not a visitor problem: the next client may do better
+			}
+			if (answer != PLAYER_MARKED && !refused) {
+				refused = true;
+				if (on_refused) {
+					on_refused();
+				}
+			}
+			if (!may_replace) {
+				if (id > 0) {
+					new_visitor_after = uptime_secs() + NEW_VISITOR_REST_SECS;
+				}
+				break;
+			}
+			printf("ytmusic: new visitor id for %s\n", name);
+			char old[VISITOR_MAX];
+			snprintf(old, sizeof(old), "%s", visitor);
+			client_visitor(index, old, visitor, sizeof(visitor));
+		}
+	}
+	// YouTube's own words ask for a sign-in, which playback here does not use.
+	bool sign_in = strstr(reason, "bot") || strstr(reason, "LOGIN");
+	set_error("%s", !reason[0] ? tr("ytm_no_track_address") : sign_in ? tr("ytm_refusing") : reason);
+	return false;
+}
 
 static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char *after_client, void (*on_refused)(void)) {
 	clear_error();
@@ -1884,59 +2129,31 @@ static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char 
 		set_error("%s", tr("ytm_track_without_id"));
 		return false;
 	}
-
-	int after = client_index(after_client);
-	if (after >= 0 && last_good_client == after) {
-		last_good_client = -1; // its address stopped being served
-	}
-	int order[CLIENTS];
-	int clients = client_order(after, order);
-	char reason[200] = "";
-	int refusals = 0;
-	for (int c = 0; c < clients; c++) {
-		const player_client_t *client = &PLAYER_CLIENTS[order[c]];
-		// Two visitor ids per client: some ids land in an A/B test that
-		// refuses everything, a new one does not (Morphe does the same).
-		for (int attempt = 0; attempt < 2 && refusals < REFUSALS_MAX; attempt++) {
-			if (http_op_cancelled(resolver_op)) {
-				return false;
-			}
-			char visitor[8];
-			current_visitor(visitor, sizeof(visitor));
-			if (!visitor[0]) {
-				renew_visitor();
-			}
-			if (try_player(client, video_id, out, reason, sizeof(reason))) {
-				printf("ytmusic: %s via %s, %ld bytes\n", video_id, client->name, out->content_length);
-				last_good_client = order[c];
-				last_stream_client = client->name;
-				return true;
-			}
-			if (!resolver_op) {
-				printf("ytmusic: %s refused by %s: %s\n", video_id, client->name, reason);
-			}
-			if (!is_refusal(reason)) {
-				break; // not a visitor problem: the next client may do better
-			}
-			if (refusals++ == 0 && on_refused) {
-				on_refused();
-			}
-			if (refusals < REFUSALS_MAX) {
-				resolver_pause(refusals * REFUSAL_PAUSE_MS);
-			}
-			if (http_op_cancelled(resolver_op)) {
-				return false;
-			}
-			renew_visitor();
-		}
-	}
-	// YouTube's own words ask for a sign-in, which playback here does not use.
-	set_error("%s", !reason[0] ? tr("ytm_no_track_address") : is_refusal(reason) ? tr("ytm_refusing") : reason);
-	return false;
+	return ask_players(video_id, out, client_index(after_client), on_refused);
 }
 
 bool ytm_track_stream(long track_id, ytm_stream_t *out, void (*on_refused)(void)) {
 	return ytm_track_stream_after(track_id, out, NULL, on_refused);
+}
+
+bool ytm_stream_again(long track_id, ytm_stream_t *stream) {
+	char video_id[YTM_ID_MAX];
+	if (stream->kind != YTM_STREAM_FILE || !ytm_key_for(track_id, video_id, sizeof(video_id))) {
+		return false;
+	}
+	ytm_stream_t *fresh = calloc(1, sizeof(*fresh)); // too large for a worker's stack
+	if (!fresh) {
+		return false;
+	}
+	// The same encoding of the same track is the same file, whichever client
+	// was handed the address.
+	bool same = ask_players(video_id, fresh, stream->client, NULL) && strcmp(fresh->mime, stream->mime) == 0 &&
+				fresh->content_length == stream->content_length;
+	if (same) {
+		*stream = *fresh;
+	}
+	free(fresh);
+	return same;
 }
 
 bool ytm_dash_segment_url(const ytm_stream_t *stream, int number, char *out, size_t size) {

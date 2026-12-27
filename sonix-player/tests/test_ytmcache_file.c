@@ -32,17 +32,13 @@ int __wrap_usleep(useconds_t us) {
 
 // Only REMINT scripts a successful re-mint; every other scenario keeps the
 // old behaviour (DENIED still fails on the first 403).
-bool ytm_track_stream(long id, ytm_stream_t *out, void (*on_refused)(void)) {
+bool ytm_stream_again(long id, ytm_stream_t *stream) {
 	(void)id;
-	(void)on_refused;
 	if (scenario != REMINT) {
 		return false;
 	}
-	memset(out, 0, sizeof(*out));
-	out->kind = YTM_STREAM_FILE;
-	out->content_length = 8;
-	snprintf(out->url, sizeof(out->url), "http://fake/99");
-	snprintf(out->user_agent, sizeof(out->user_agent), "fake-agent");
+	snprintf(stream->url, sizeof(stream->url), "http://fake/99");
+	snprintf(stream->user_agent, sizeof(stream->user_agent), "fake-agent");
 	return true;
 }
 
@@ -53,7 +49,6 @@ const char *http_last_error(void) { return NULL; }
 
 bool http_request(const char *url, const http_req_t *req, char **out, size_t *len, size_t limit, int timeout,
 				  int *status) {
-	(void)url;
 	assert(limit >= 4 && req->op && !http_op_cancelled(req->op));
 	assert(strstr(req->extra_headers, "Range: bytes=4-7\r\n"));
 	assert(*out == NULL && *len == 0);
@@ -71,6 +66,9 @@ bool http_request(const char *url, const http_req_t *req, char **out, size_t *le
 		*status = 0;
 		return false;
 	}
+	// The new address is asked for as the client it was issued to.
+	assert(scenario != REMINT || calls == 1 ||
+		   (!strcmp(url, "http://fake/99") && strstr(req->extra_headers, "User-Agent: fake-agent\r\n")));
 	if (scenario == REMINT && calls == 1) {
 		*status = 403;
 		return false;

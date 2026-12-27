@@ -53,12 +53,17 @@ static long long monotonic_ms(void) {
 	return (long long)now.tv_sec * 1000 + now.tv_nsec / 1000000;
 }
 
+static void write_headers(const download_t *d, long from, long to, char *out, size_t size) {
+	const char *agent = d->stream.user_agent;
+	snprintf(out, size, "%s%s%sRange: bytes=%ld-%ld\r\n", agent[0] ? "User-Agent: " : "", agent, agent[0] ? "\r\n" : "",
+			 from, to);
+}
+
 // Only hand a complete range to the remuxer. A retry must neither rewind the
 // output file nor feed the beginning of a broken response twice.
 static bool fetch_range(download_t *d, long from, long to, bool refill, char **piece, size_t *piece_len) {
 	char headers[400];
-	snprintf(headers, sizeof(headers), "%s%s%sRange: bytes=%ld-%ld\r\n", d->stream.user_agent[0] ? "User-Agent: " : "",
-			 d->stream.user_agent, d->stream.user_agent[0] ? "\r\n" : "", from, to);
+	write_headers(d, from, to, headers, sizeof(headers));
 	http_req_t req = {0};
 	req.extra_headers = headers;
 	req.allow_empty_body = true; // so a 206 counts as the success it is
@@ -95,21 +100,16 @@ static bool fetch_range(download_t *d, long from, long to, bool refill, char **p
 		*piece_len = 0;
 		if (status == 403 && remints_left > 0) {
 			remints_left--;
-			ytm_stream_t *fresh = malloc(sizeof(*fresh)); // kilobytes of signed URLs: not for a small stack
-			bool reminted = fresh && ytm_track_stream(d->track_id, fresh, NULL) && fresh->kind == YTM_STREAM_FILE &&
-							strcmp(fresh->mime, d->stream.mime) == 0 && fresh->content_length == d->input_total;
-			if (reminted) {
+			if (ytm_stream_again(d->track_id, &d->stream)) {
 				fprintf(stderr, "ytmcache: %ld range %ld-%ld got 403, re-minted the stream URL (%d left)\n",
 						d->track_id, from, to, remints_left);
-				snprintf(d->stream.url, sizeof(d->stream.url), "%s", fresh->url);
-				snprintf(d->stream.user_agent, sizeof(d->stream.user_agent), "%s", fresh->user_agent);
-				free(fresh);
+				// The headers name the client the address was issued to.
+				write_headers(d, from, to, headers, sizeof(headers));
 				if (ytmcache_current_generation() != d->generation || http_op_cancelled(&range_op)) {
 					return false;
 				}
 				continue; // same range, fresh URL, no backoff spent on the old one
 			}
-			free(fresh);
 		}
 		bool transient = status <= 0 || status == 206 || whole || status == 408 || status == 429 || status >= 500;
 		int delay_ms = attempt * 250;
