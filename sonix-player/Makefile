@@ -491,7 +491,7 @@ build_tests/test_ytmcache_file: tests/test_ytmcache_file.c src/system/streaming/
 								src/system/library/mp4adts.c src/system/library/webmogg.c \
 								src/system/core/utils.c src/system/decode/growfile.c
 	@mkdir -p build_tests
-	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -o $@ $(filter %.c,$^)
+	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -Wl,--wrap=clock_gettime,--wrap=usleep -o $@ $(filter %.c,$^)
 
 build_tests/test_ytm_album: tests/test_ytm_album.c
 build_tests/test_ytm_playlist: tests/test_ytm_playlist.c src/system/streaming/streamsync.c \

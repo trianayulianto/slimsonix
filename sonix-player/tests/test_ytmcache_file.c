@@ -3,12 +3,47 @@
 #include <assert.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
+#include <unistd.h>
 
 #include "src/system/streaming/ytmcache_internal.h"
 
 static unsigned generation;
 static int calls;
-static enum { RECOVER, EXHAUST, DENIED, CANCEL } scenario;
+static int elapsed_ms;
+static enum { RECOVER, OUTAGE, SLOW_DROP, STALLED, EXHAUST, STARTUP, DENIED, REMINT, CANCEL, CANCEL_WAIT } scenario;
+
+// Reproduce a Wi-Fi outage without sleeping through it in the host test.
+int __wrap_clock_gettime(clockid_t id, struct timespec *ts) {
+	assert(id == CLOCK_MONOTONIC);
+	ts->tv_sec = elapsed_ms / 1000;
+	ts->tv_nsec = (elapsed_ms % 1000) * 1000000L;
+	return 0;
+}
+
+int __wrap_usleep(useconds_t us) {
+	elapsed_ms += (int)(us / 1000);
+	if (scenario == CANCEL_WAIT && elapsed_ms == 1000) {
+		generation++;
+		ytmcache_cancel_range();
+	}
+	return 0;
+}
+
+// Only REMINT scripts a successful re-mint; every other scenario keeps the
+// old behaviour (DENIED still fails on the first 403).
+bool ytm_track_stream(long id, ytm_stream_t *out) {
+	(void)id;
+	if (scenario != REMINT) {
+		return false;
+	}
+	memset(out, 0, sizeof(*out));
+	out->kind = YTM_STREAM_FILE;
+	out->content_length = 8;
+	snprintf(out->url, sizeof(out->url), "http://fake/99");
+	snprintf(out->user_agent, sizeof(out->user_agent), "fake-agent");
+	return true;
+}
 
 unsigned ytmcache_current_generation(void) { return generation; }
 void ytmcache_set_error(const char *what) { (void)what; }
@@ -18,13 +53,29 @@ const char *http_last_error(void) { return NULL; }
 bool http_request(const char *url, const http_req_t *req, char **out, size_t *len, size_t limit, int timeout,
 				  int *status) {
 	(void)url;
-	(void)timeout;
 	assert(limit >= 4 && req->op && !http_op_cancelled(req->op));
 	assert(strstr(req->extra_headers, "Range: bytes=4-7\r\n"));
 	assert(*out == NULL && *len == 0);
 	calls++;
-	assert(calls <= 3);
-	if (scenario == DENIED || scenario == EXHAUST || (scenario == RECOVER && calls == 1)) {
+	assert(calls <= 30);
+	if (scenario == SLOW_DROP && calls == 1) {
+		// A slow response kept delivering bytes until it was cut short.
+		elapsed_ms += 32000;
+		*status = 206;
+		return false;
+	}
+	if (scenario == STALLED) {
+		assert(timeout > 0 && timeout < 12);
+		elapsed_ms += timeout * 1000;
+		*status = 0;
+		return false;
+	}
+	if (scenario == REMINT && calls == 1) {
+		*status = 403;
+		return false;
+	}
+	if (scenario == DENIED || scenario == EXHAUST || scenario == STARTUP || scenario == CANCEL_WAIT ||
+		(scenario == OUTAGE && elapsed_ms < 4000) || (scenario == RECOVER && calls == 1)) {
 		*status = scenario == DENIED ? 403 : 503;
 		return false;
 	}
@@ -34,19 +85,20 @@ bool http_request(const char *url, const http_req_t *req, char **out, size_t *le
 		ytmcache_cancel_range();
 	}
 	*status = 206;
-	*out = strdup(calls == 2 ? "xx" : "tail");
+	*out = strdup(scenario == RECOVER && calls == 2 ? "xx" : "tail");
 	*len = strlen(*out);
 	return true;
 }
 
-static void check(int expected_calls, bool success) {
+static void check(bool success) {
 	calls = 0;
+	elapsed_ms = 0;
 	download_t d = {.file_mode = 2, .generation = generation, .input_total = 8, .input_done = 4, .done = 4};
 	d.f = tmpfile();
 	assert(d.f && fwrite("head", 1, 4, d.f) == 4);
 	bool finished;
-	assert(ytmcache_pump_file(&d, 0, &finished) == success);
-	assert(finished == success && calls == expected_calls);
+	assert(ytmcache_pump_file(&d, scenario == STARTUP ? 8 : 0, &finished) == success);
+	assert(finished == success);
 	assert(d.input_done == (success ? 8 : 4) && d.done == d.input_done);
 	rewind(d.f);
 	char actual[10] = {0};
@@ -57,13 +109,35 @@ static void check(int expected_calls, bool success) {
 
 int main(void) {
 	scenario = CANCEL;
-	check(1, false);
+	check(false);
+	assert(calls == 1);
 	scenario = RECOVER;
-	check(3, true);
+	check(true);
+	assert(calls == 3);
+	scenario = OUTAGE;
+	check(true);
+	assert(elapsed_ms >= 4000 && elapsed_ms < 6000);
+	scenario = SLOW_DROP;
+	check(true);
+	assert(calls == 2);
+	scenario = CANCEL_WAIT;
+	check(false);
+	assert(elapsed_ms == 1000);
 	scenario = EXHAUST;
-	check(3, false);
+	check(false);
+	assert(elapsed_ms >= 27000 && elapsed_ms <= 30000);
+	scenario = STALLED;
+	check(false);
+	assert(elapsed_ms >= 27000 && elapsed_ms <= 35000);
+	scenario = STARTUP;
+	check(false);
+	assert(calls == 3 && elapsed_ms == 750);
 	scenario = DENIED;
-	check(1, false);
+	check(false);
+	assert(calls == 1);
+	scenario = REMINT;
+	check(true);
+	assert(calls == 2);
 	puts("ytmcache file: OK");
 	return 0;
 }
