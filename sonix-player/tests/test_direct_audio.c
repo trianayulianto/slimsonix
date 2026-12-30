@@ -33,9 +33,10 @@ int __wrap_snd_pcm_close(snd_pcm_t *pcm) {
 }
 
 static atomic_int scans;
-static atomic_bool between, resume_scan, rejected;
+static atomic_bool between, resume_scan, rejected, fail_seek;
 uint64_t __real_yd_seek(ytmdirect *, long);
 uint64_t __wrap_yd_seek(ytmdirect *d, long at) {
+	if (atomic_exchange(&fail_seek, false)) return 0;
 	if (++scans == 2 && !resume_scan) {
 		between = true;
 		while (!resume_scan) usleep(1000);
@@ -185,6 +186,11 @@ int __wrap_main(int argc, char **argv) {
 	WAIT(progress() >= 10 && progress() < 11);
 	assert(audio_get_progress_with_preview(NULL, NULL) < 0);
 	if (!aac) assert(rejected);
+	double before_failure = progress();
+	fail_seek = true;
+	audio_seek(40);
+	WAIT(!fail_seek && audio_get_progress_with_preview(NULL, NULL) < 0 && progress() > before_failure);
+	assert(progress() < before_failure + 2 && audio_get_status() == AUDIO_STATUS_PLAYING);
 	assert(opened == 1 && !held && !ytmcache_downloading_id());
 	assert(playlist_next(path, sizeof path) && !strcmp(path, two) && ytmpage_prepare_track(path));
 	intercept = true;

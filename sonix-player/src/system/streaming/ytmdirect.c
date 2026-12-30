@@ -1,6 +1,7 @@
 #include "ytmdirect.h"
 #include "ytmrange.h"
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -11,6 +12,7 @@ struct ytmdirect {
 	http_op_t op;
 	streamring *ring;
 	ytm_stream_t info;
+	ytm_stream_t *renewed; // Producer only; yd_info stays immutable.
 	long track, offset;
 	uint64_t gen;
 	bool ready, stop, interrupted;
@@ -68,7 +70,26 @@ static void pump(ytmdirect *d, uint64_t g) {
 			break;
 		arm(d, deadline);
 		pthread_mutex_unlock(&d->lock);
-		char *chunk = ytm_range(d->info.url, d->info.user_agent, total, at, n, &d->op, 5);
+		// Use one retry to renew the source without extending the recovery deadline.
+		if (retries == 2) {
+			ytm_stream_t *fresh = calloc(1, sizeof(*fresh));
+			bool ok = fresh && ytm_track_stream_op(d->track, fresh, &d->op) &&
+				fresh->kind == YTM_STREAM_FILE && fresh->content_length == total &&
+				!strcmp(fresh->mime, d->info.mime) && !strcmp(fresh->codecs, d->info.codecs) && fresh->url[0];
+			pthread_mutex_lock(&d->lock);
+			if (ok && active(d, g) && now() < deadline && !http_op_cancelled(&d->op)) {
+				free(d->renewed);
+				d->renewed = fresh;
+				fprintf(stderr, "YTM Direct: renewed source at byte %ld\n", at);
+			} else {
+				free(fresh);
+			}
+			if (!active(d, g)) return;
+			pthread_mutex_unlock(&d->lock);
+		}
+		const ytm_stream_t *source = d->renewed ? d->renewed : &d->info;
+		char *chunk = now() < deadline && !http_op_cancelled(&d->op) ?
+			ytm_range(source->url, source->user_agent, total, at, n, &d->op, 5) : NULL;
 		pthread_mutex_lock(&d->lock);
 		d->deadline = 0;
 		if (!active(d, g)) {
@@ -167,6 +188,7 @@ static void release(ytmdirect *d) {
 	pthread_cond_destroy(&d->change);
 	pthread_mutex_destroy(&d->lock);
 	sr_free(d->ring);
+	free(d->renewed);
 	free(d);
 }
 void yd_close(ytmdirect *d) {

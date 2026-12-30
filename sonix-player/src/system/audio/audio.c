@@ -3928,7 +3928,15 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 			uint64_t was_at = (uint64_t)(bytes_played / frame_bytes);
 			bool moved = decoder_seek_to_frame(dec, target_frame);
 			if (direct) {
+				// Keep recovery interruptible by another seek, skip or stop.
 				pthread_mutex_lock(&audio_mutex);
+				if (!moved && target_frame != was_at && !seek_request && !play_request && audio_command != AUDIO_CMD_STOP) {
+					pthread_mutex_unlock(&audio_mutex);
+					fprintf(stderr, "YTM Direct: seek failed, restoring previous position\n");
+					target_frame = was_at;
+					moved = decoder_seek_to_frame(dec, was_at);
+					pthread_mutex_lock(&audio_mutex);
+				}
 				direct_seeking(false);
 				bool stale = seek_request || play_request || audio_command == AUDIO_CMD_STOP;
 				pthread_mutex_unlock(&audio_mutex);

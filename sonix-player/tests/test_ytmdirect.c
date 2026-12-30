@@ -6,7 +6,7 @@
 #include <string.h>
 #include <unistd.h>
 static atomic_int jump, requests, held;
-static int mode;
+static int mode, resolves;
 int __real_clock_gettime(clockid_t, struct timespec *);
 int __wrap_clock_gettime(clockid_t id, struct timespec *t) {
 	int rc = __real_clock_gettime(id, t);
@@ -17,6 +17,7 @@ int __wrap_clock_gettime(clockid_t id, struct timespec *t) {
 bool ytm_track_stream_op(long track, ytm_stream_t *s, http_op_t *op) {
 	assert(track == 42 && op);
 	if (mode >= 5) jump = 17;
+	strcpy(s->url, ++resolves == 1 ? "original" : "fresh");
 	s->kind = YTM_STREAM_FILE;
 	strcpy(s->mime, "audio/opus");
 	s->content_length = 65540;
@@ -30,7 +31,7 @@ char *ytm_range(const char *url, const char *agent, long total, long at, size_t 
 	if (mode >= 5 && i <= 2) jump = i == 1 ? 18 : (mode == 6 ? 21 : 19);
 	if (mode == 0) {
 		assert(at == (i == 1 ? 0 : 65536));
-		if (i == 2)
+		if (i >= 2 && !strcmp(url, "original"))
 			return NULL;
 	}
 	if (mode == 1) {
@@ -61,7 +62,7 @@ int main(void) {
 	char buf[65536];
 	uint64_t g;
 	for (mode = 0; mode <= 7; mode++) {
-		jump = requests = held = 0;
+		resolves = jump = requests = held = 0;
 		ytmdirect *d = yd_open(42, &g);
 		assert(d);
 		if (mode >= 5) {
@@ -78,7 +79,8 @@ int main(void) {
 		if (mode == 0) {
 			assert(yd_read(d, g, buf, sizeof buf, true) == 65536);
 			assert(yd_read(d, g, buf, sizeof buf, true) == 4);
-			assert(yd_read(d, g, buf, 1, true) == SR_EOF && requests == 3);
+			assert(yd_read(d, g, buf, 1, true) == SR_EOF && requests == 4 && resolves == 2);
+			assert(!strcmp(yd_info(d)->url, "original"));
 			assert(!strcmp(yd_info(d)->mime, "audio/opus"));
 		}
 		if (mode == 1) {
