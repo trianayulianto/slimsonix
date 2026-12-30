@@ -14,6 +14,7 @@ typedef struct {
 	char current_file[512];
 	double progress_current_secs;
 	double progress_total_secs;
+	double seek_preview_secs; // display only; negative when no seek is pending
 	int stream_sample_rate;
 	int stream_channels;
 

@@ -4634,9 +4634,10 @@ static void refresh_now_playing(void) {
 	// decoder is opening. Don't flash 0:00 until the next progress poll.
 	current_total_length = ytmcache_owns(state.current_file) ? state.progress_total_secs : 0;
 	if (current_total_length > 0) {
-		progress_anchor_secs = state.progress_current_secs;
+		progress_anchor_secs = state.seek_preview_secs >= 0 ? state.seek_preview_secs : state.progress_current_secs;
 		progress_anchor_tick = lv_tick_get();
-		set_progress_label(state.progress_current_secs, current_total_length);
+		if (state.seek_preview_secs >= 0) progress_running = false;
+		set_progress_label(progress_anchor_secs, current_total_length);
 	} else {
 		lv_slider_set_value(progress_slider, 0, LV_ANIM_OFF);
 		set_progress_label(0, 0);
@@ -5357,13 +5358,15 @@ static void update_progress(void) {
 	// The truth the smoothing works from, and the moment it was true. Taken
 	// here and not in the smoothing itself, so the two can never drift: every
 	// poll puts the interpolation back on the playback thread's own figure.
-	progress_anchor_secs = state.progress_current_secs;
+	// Park the knob at the user's target until the decoder confirms it.
+	bool pending = state.seek_preview_secs >= 0;
+	progress_anchor_secs = pending ? state.seek_preview_secs : state.progress_current_secs;
 	progress_anchor_tick = lv_tick_get();
-	progress_running = state.status == AUDIO_STATUS_PLAYING && state.progress_total_secs > 0;
+	progress_running = !pending && state.status == AUDIO_STATUS_PLAYING && state.progress_total_secs > 0;
 	smooth_timer_sync();
 
-	set_progress_label(state.progress_current_secs, current_total_length);
-	wave_refresh(cover_shown_path, state.progress_current_secs);
+	set_progress_label(progress_anchor_secs, current_total_length);
+	wave_refresh(cover_shown_path, progress_anchor_secs);
 	if (state.status == AUDIO_STATUS_PLAYING && !state.live) {
 		device_state_read_ahead(state.progress_current_secs, state.progress_total_secs);
 	}

@@ -165,6 +165,8 @@ void audio_set_completion_hook(void (*hook)(void));
 void audio_get_current_file(char *out, size_t out_size);
 
 void audio_get_progress(double *current_secs, double *total_secs);
+// Same snapshot, returning the pending Direct slider target or -1. Never persist the preview.
+double audio_get_progress_with_preview(double *current_secs, double *total_secs);
 
 // Get the sample rate and channel count of the currently playing stream.
 // Both are 0 if nothing has started playing yet.

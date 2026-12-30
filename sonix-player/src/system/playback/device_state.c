@@ -233,6 +233,7 @@ void device_state_get(device_state_t *out) {
 		out->current_file[0] = '\0';
 		out->progress_current_secs = 0;
 		out->progress_total_secs = 0;
+		out->seek_preview_secs = -1.0;
 		out->stream_sample_rate = now.sample_rate;
 		out->stream_channels = now.channels;
 		snprintf(out->live_cover, sizeof(out->live_cover), "%s", now.cover_path);
@@ -259,7 +260,7 @@ void device_state_get(device_state_t *out) {
 	} else {
 		out->status = audio_get_status();
 		audio_get_current_file(out->current_file, sizeof(out->current_file));
-		audio_get_progress(&out->progress_current_secs, &out->progress_total_secs);
+		out->seek_preview_secs = audio_get_progress_with_preview(&out->progress_current_secs, &out->progress_total_secs);
 
 		// A YouTube Music track still downloading has no length to report: its
 		// end is not on the card yet, so the growing decoder answers 0 and the
@@ -280,6 +281,7 @@ void device_state_get(device_state_t *out) {
 		double scrub = 0;
 		if (out->progress_total_secs > 0 && device_state_scrub_active(&scrub)) {
 			out->progress_current_secs = scrub;
+			out->seek_preview_secs = -1.0;
 		}
 		audio_get_stream_info(&out->stream_sample_rate, &out->stream_channels);
 

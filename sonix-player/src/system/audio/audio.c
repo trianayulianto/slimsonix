@@ -558,6 +558,8 @@ void audio_crossfade_prepare_next(const char *path) {
 
 static bool stop_thread = false;
 
+// Direct keeps the requested position for UI preview even after the worker
+// takes seek_request. Clear it atomically with the confirmed position.
 static double seek_target_secs = -1.0;
 static bool seek_request = false;
 
@@ -3970,8 +3972,10 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 
 			bytes_played = (int64_t)(target_frame * frame_bytes);
 			pthread_mutex_lock(&audio_mutex);
-			if (!direct || (!seek_request && !play_request && audio_command != AUDIO_CMD_STOP))
+			if (!direct || (!seek_request && !play_request && audio_command != AUDIO_CMD_STOP)) {
 				progress_current_secs = (double)bytes_played / bytes_per_sec;
+				if (direct) seek_target_secs = -1.0;
+			}
 			pthread_mutex_unlock(&audio_mutex);
 			continue;
 		}
@@ -4856,10 +4860,8 @@ int audio_play_at(const char *filepath, double start_secs) {
 	write_fail_retry_used = false;
 	audio_command = AUDIO_CMD_PLAY;
 	playback_status = AUDIO_STATUS_PLAYING;
-	if (start_secs > 0) {
-		seek_request = true;
-		seek_target_secs = start_secs;
-	}
+	seek_request = start_secs > 0;
+	seek_target_secs = seek_request ? start_secs : -1.0;
 	progress_current_secs = start_secs > 0 ? start_secs : 0;
 	progress_floor_secs = -1.0;
 	progress_total_secs = 0;
@@ -4882,10 +4884,8 @@ int audio_play_paused(const char *filepath, double start_secs) {
 	write_fail_retry_used = false;
 	audio_command = AUDIO_CMD_PAUSE;
 	playback_status = AUDIO_STATUS_PAUSED;
-	if (start_secs > 0) {
-		seek_request = true;
-		seek_target_secs = start_secs;
-	}
+	seek_request = start_secs > 0;
+	seek_target_secs = seek_request ? start_secs : -1.0;
 	progress_current_secs = start_secs > 0 ? start_secs : 0;
 	progress_floor_secs = -1.0;
 	progress_total_secs = 0;
@@ -5108,6 +5108,10 @@ void audio_get_current_file(char *out, size_t out_size) {
 }
 
 void audio_get_progress(double *current_secs, double *total_secs) {
+	audio_get_progress_with_preview(current_secs, total_secs);
+}
+
+double audio_get_progress_with_preview(double *current_secs, double *total_secs) {
 	pthread_mutex_lock(&audio_mutex);
 	double current = progress_current_secs;
 	if (progress_floor_secs >= 0.0) {
@@ -5121,7 +5125,11 @@ void audio_get_progress(double *current_secs, double *total_secs) {
 		*current_secs = current;
 	if (total_secs)
 		*total_secs = progress_total_secs;
+	double preview = -1.0;
+	if (seek_target_secs >= 0 && playback_status != AUDIO_STATUS_STOPPED && direct_id(current_filepath))
+		preview = seek_target_secs;
 	pthread_mutex_unlock(&audio_mutex);
+	return preview;
 }
 
 void audio_get_stream_info(int *sample_rate, int *channels) {

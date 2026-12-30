@@ -170,10 +170,20 @@ int __wrap_main(int argc, char **argv) {
 	scans = 0;
 	resume_scan = aac;
 	audio_seek(50);
-	if (!aac) WAIT(between);
+	if (!aac) {
+		WAIT(between);
+		// Hold the seek across a full player poll. The preview stays fixed,
+		// but clients saving the actual playback position never see it.
+		double actual;
+		assert(audio_get_progress_with_preview(&actual, NULL) == 50 && actual < 10);
+		usleep(550000);
+		assert(audio_get_progress_with_preview(&actual, NULL) == 50 && actual < 10);
+	}
 	audio_seek(10);
+	if (!aac) assert(audio_get_progress_with_preview(NULL, NULL) == 10);
 	resume_scan = true;
 	WAIT(progress() >= 10 && progress() < 11);
+	assert(audio_get_progress_with_preview(NULL, NULL) < 0);
 	if (!aac) assert(rejected);
 	assert(opened == 1 && !held && !ytmcache_downloading_id());
 	assert(playlist_next(path, sizeof path) && !strcmp(path, two) && ytmpage_prepare_track(path));
