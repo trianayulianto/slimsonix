@@ -58,7 +58,7 @@ static bool active(ytmdirect *d, uint64_t g) { return !d->stop && !d->interrupte
 // Enter and leave holding lock. Seek may invalidate either unlocked section.
 static void pump(ytmdirect *d, uint64_t g) {
 	long at = d->offset, total = d->info.content_length;
-	int retries = 0;
+	int retries = 0, renewals = 0;
 	int64_t recovery = 0;
 	while (active(d, g) && at < total) {
 		size_t n = total - at > YTM_RANGE_MAX ? YTM_RANGE_MAX : (size_t)(total - at);
@@ -70,17 +70,35 @@ static void pump(ytmdirect *d, uint64_t g) {
 			break;
 		arm(d, deadline);
 		pthread_mutex_unlock(&d->lock);
-		// Use one retry to renew the source without extending the recovery deadline.
-		if (retries == 2) {
+		// A signed URL can be limited to a prefix of the file (403 past ~1 MB),
+		// so a re-mint is a new draw, not a guarantee: allow up to three per
+		// stall episode, like the cache, before giving up. Resolve outside the
+		// armed deadline -- the watcher would cancel the resolution op -- and
+		// give the fresh URL its own window, still bounded by the recovery
+		// deadline and the startup limit.
+		if (retries >= 2 && renewals < 3) {
+			renewals++;
+			pthread_mutex_lock(&d->lock);
+			d->deadline = 0;
+			pthread_cond_broadcast(&d->change);
+			pthread_mutex_unlock(&d->lock);
 			ytm_stream_t *fresh = calloc(1, sizeof(*fresh));
 			bool ok = fresh && ytm_track_stream_op(d->track, fresh, &d->op) &&
 				fresh->kind == YTM_STREAM_FILE && fresh->content_length == total &&
 				!strcmp(fresh->mime, d->info.mime) && !strcmp(fresh->codecs, d->info.codecs) && fresh->url[0];
 			pthread_mutex_lock(&d->lock);
-			if (ok && active(d, g) && now() < deadline && !http_op_cancelled(&d->op)) {
+			if (ok && active(d, g) && !http_op_cancelled(&d->op) &&
+				(!recovery || now() < recovery) && (!d->startup || now() < d->startup)) {
 				free(d->renewed);
 				d->renewed = fresh;
+				retries = 0;
 				fprintf(stderr, "YTM Direct: renewed source at byte %ld\n", at);
+				deadline = now() + 5000;
+				if (recovery && recovery < deadline)
+					deadline = recovery;
+				if (d->startup && d->startup < deadline)
+					deadline = d->startup;
+				arm(d, deadline);
 			} else {
 				free(fresh);
 			}
@@ -121,6 +139,7 @@ static void pump(ytmdirect *d, uint64_t g) {
 		at += (long)n;
 		recovery = 0;
 		retries = 0;
+		renewals = 0;
 	}
 	if (active(d, g))
 		sr_end(d->ring, g, at == total ? SR_EOF : SR_ERROR);

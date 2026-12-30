@@ -16,8 +16,11 @@ int __wrap_clock_gettime(clockid_t id, struct timespec *t) {
 }
 bool ytm_track_stream_op(long track, ytm_stream_t *s, http_op_t *op) {
 	assert(track == 42 && op);
-	if (mode >= 5) jump = 17;
-	strcpy(s->url, ++resolves == 1 ? "original" : "fresh");
+	if (mode >= 5 && mode <= 7) jump = 17;
+	int r = ++resolves;
+	// Mode 8: the first re-mint draws another limited URL ("stale"); only
+	// the second one is usable. Every other mode gets a good URL at once.
+	strcpy(s->url, r == 1 ? "original" : (mode == 8 && r == 2 ? "stale" : "fresh"));
 	s->kind = YTM_STREAM_FILE;
 	strcpy(s->mime, "audio/opus");
 	s->content_length = 65540;
@@ -28,10 +31,14 @@ char *ytm_range(const char *url, const char *agent, long total, long at, size_t 
 	(void)agent;
 	assert(total == 65540 && timeout == 5);
 	int i = ++requests;
-	if (mode >= 5 && i <= 2) jump = i == 1 ? 18 : (mode == 6 ? 21 : 19);
+	if (mode >= 5 && mode <= 7 && i <= 2) jump = i == 1 ? 18 : (mode == 6 ? 21 : 19);
 	if (mode == 0) {
 		assert(at == (i == 1 ? 0 : 65536));
 		if (i >= 2 && !strcmp(url, "original"))
+			return NULL;
+	}
+	if (mode == 8) {
+		if (i >= 2 && (!strcmp(url, "original") || !strcmp(url, "stale")))
 			return NULL;
 	}
 	if (mode == 1) {
@@ -61,11 +68,11 @@ char *ytm_range(const char *url, const char *agent, long total, long at, size_t 
 int main(void) {
 	char buf[65536];
 	uint64_t g;
-	for (mode = 0; mode <= 7; mode++) {
+	for (mode = 0; mode <= 8; mode++) {
 		resolves = jump = requests = held = 0;
 		ytmdirect *d = yd_open(42, &g);
 		assert(d);
-		if (mode >= 5) {
+		if (mode >= 5 && mode <= 7) {
 			assert(yd_read(d, g, buf, sizeof buf, true) == 65536);
 			assert(yd_read(d, g, buf, sizeof buf, true) == (mode == 6 ? SR_ERROR : 4));
 			if (mode == 7) jump = 21; // slow decode
@@ -84,7 +91,14 @@ int main(void) {
 			assert(!strcmp(yd_info(d)->mime, "audio/opus"));
 		}
 		if (mode == 1) {
-			assert(yd_read(d, g, buf, 1, true) == SR_ERROR && requests == 2);
+			// The clock jump at request 2 expires the recovery window.
+			assert(yd_read(d, g, buf, 1, true) == SR_ERROR && requests == 2 && resolves == 1);
+		}
+		if (mode == 8) {
+			assert(yd_read(d, g, buf, sizeof buf, true) == 65536);
+			assert(yd_read(d, g, buf, sizeof buf, true) == 4);
+			assert(yd_read(d, g, buf, 1, true) == SR_EOF && requests == 6 && resolves == 3);
+			assert(!strcmp(yd_info(d)->url, "original"));
 		}
 		if (mode == 2) {
 			while (!held)
