@@ -735,7 +735,7 @@ ifeq ($(YTM_DIRECT),1)
 build_tests/test_direct_audio: tests/test_direct_audio.c $(HOST_OBJS)
 	@mkdir -p build_tests
 	$(CC) $(HOST_CFLAGS) -c $< -o $@.o
-	$(HOST_LD) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main,--wrap=ytm_track_stream_op,--wrap=ytm_range,--wrap=usleep,--wrap=getaddrinfo,--wrap=yd_seek
+	$(HOST_LD) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main,--wrap=ytm_track_stream_op,--wrap=ytm_range,--wrap=usleep,--wrap=getaddrinfo,--wrap=yd_seek,--wrap=snd_pcm_name,--wrap=alsa_board_is_es9219,--wrap=snd_pcm_close,--wrap=snd_pcm_state
 endif
 
 ifeq ($(YTM_DIRECT),0)

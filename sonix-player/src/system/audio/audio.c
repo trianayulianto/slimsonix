@@ -3606,9 +3606,13 @@ static int bluetooth_decimation(int sample_rate, int channels, int out_bits, boo
 }
 
 static void play_decoded_file(const char *filepath, decode_format_t format) {
-	// A held stream is still playing while the file opens: top it up first.
-	gapless_keep_fed();
 	long direct = direct_id(filepath);
+	// Direct resolution can outlast the PCM queue. Never carry a running
+	// device across that wait, including when switching from a local file.
+	if (direct)
+		gapless_release();
+	else
+		gapless_keep_fed();
 	bool buffering = false, first_output = true;
 	unsigned stalls = 0;
 	decoder_t *dec = direct ? direct_open(direct) : decoder_open(filepath, format);
@@ -3747,7 +3751,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// The previous track's PCM, if it stayed open and suits this one too: that
 	// is the whole of gapless. Never for DoP -- see the comment above
 	// gapless_release().
-	snd_pcm_t *pcm_handle = passthrough ? NULL : gapless_take(channels, out_rate, out_bits, &period_size);
+	snd_pcm_t *pcm_handle = (direct || passthrough) ? NULL : gapless_take(channels, out_rate, out_bits, &period_size);
 	playback_follow(pcm_handle);
 	if (pcm_handle) {
 		pcm_device_open = true;
@@ -4489,7 +4493,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// Over Bluetooth only while the handle is live: see bt_hold_usable().
 	bool keep_open = !direct && pcm_handle && gapless_enabled && played_to_the_end && !is_paused && !passthrough &&
 					 (!pcm_is_bluetooth(pcm_handle) || bt_hold_usable(pcm_handle));
-	bool switch_hold = !keep_open && !played_to_the_end && bt_hold_for_switch(pcm_handle, is_paused, passthrough);
+	bool switch_hold = !direct && !keep_open && !played_to_the_end && bt_hold_for_switch(pcm_handle, is_paused, passthrough);
 	if (keep_open || switch_hold) {
 		gapless_hold(pcm_handle, channels, out_rate, out_bits, period_size);
 		if (switch_hold) {
@@ -4506,7 +4510,8 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// queued of this track is taken back, and the hold keeps it fed with
 	// silence until the next track takes it over (or closes it, on a change
 	// of format).
-	if (pcm_handle && !played_to_the_end && !is_paused && !passthrough && pcm_keeps_running_on_switch(pcm_handle)) {
+	if (!direct && pcm_handle && !played_to_the_end && !is_paused && !passthrough &&
+		pcm_keeps_running_on_switch(pcm_handle)) {
 		pthread_mutex_lock(&audio_mutex);
 		bool switching = play_request;
 		pthread_mutex_unlock(&audio_mutex);

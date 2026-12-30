@@ -11,6 +11,27 @@
 #include <sys/mman.h>
 #include <unistd.h>
 #include "src/system/streaming/ytmdirect.h"
+#include <alsa/asoundlib.h>
+
+// Exercise the AP80 skip policy on the host's null PCM.
+static atomic_int closes;
+static atomic_bool switching;
+snd_pcm_state_t __real_snd_pcm_state(snd_pcm_t *);
+snd_pcm_state_t __wrap_snd_pcm_state(snd_pcm_t *pcm) {
+	return switching ? SND_PCM_STATE_RUNNING : __real_snd_pcm_state(pcm);
+}
+bool __wrap_alsa_board_is_es9219(void) { return switching; }
+const char *__wrap_snd_pcm_name(snd_pcm_t *pcm) {
+	(void)pcm;
+	return switching ? "default" : "null";
+}
+int __real_snd_pcm_close(snd_pcm_t *pcm);
+int __wrap_snd_pcm_close(snd_pcm_t *pcm) {
+	int rc = __real_snd_pcm_close(pcm);
+	if (!rc) closes++;
+	return rc;
+}
+
 static atomic_int scans;
 static atomic_bool between, resume_scan, rejected;
 uint64_t __real_yd_seek(ytmdirect *, long);
@@ -158,9 +179,13 @@ int __wrap_main(int argc, char **argv) {
 	assert(playlist_next(path, sizeof path) && !strcmp(path, two) && ytmpage_prepare_track(path));
 	intercept = true;
 	WAIT(paced);
+	int before_skip = closes;
+	switching = true;
 	audio_play(path);
 	intercept = false;
 	WAIT(held);
+	assert(closes > before_skip);
+	switching = false;
 	assert(progress() == 0);
 	assert(playlist_prev(path, sizeof path) && !strcmp(path, one) && ytmpage_prepare_track(path));
 	audio_play(path);
