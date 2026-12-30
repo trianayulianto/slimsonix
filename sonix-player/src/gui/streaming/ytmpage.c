@@ -823,10 +823,19 @@ static void downloading_note_async(void *user) {
 	gui_notify_popup("downloading");
 }
 
+static streampage_prefetch_t prefetch;
+
 bool ytmpage_prepare_track(const char *path) {
 #if YTM_DIRECT
 	waiting_for_track = false;
-	ytmcache_set_network_wanted(ytmcache_track_id(path) > 0);
+	long id = ytmcache_track_id(path);
+	ytmcache_set_network_wanted(id > 0);
+	// Reuse the single latest-request worker for artwork only. No audio
+	// prefetch, including on automatic advance or a rapid sequence of skips.
+	if (prefetch.ops) {
+		streampage_prefetch_want(&prefetch, id);
+		if (id) streampage_prefetch_submit(&prefetch);
+	}
 	return true; // The playback thread resolves the active ID only.
 #endif
 	if (!ytmcache_owns(path)) {
@@ -902,8 +911,6 @@ static void play_started_async(void *user) {
 // fetching is still wanted.
 // ---------------------------------------------------------------------------
 
-static streampage_prefetch_t prefetch;
-
 // Whether a download is still worth doing is decided by looking the track up in
 // queued_tracks, not by comparing job serials: the serial is bumped by every job
 // on this page, browsing included, so it says nothing about what is playing.
@@ -913,6 +920,13 @@ static streampage_prefetch_t prefetch;
 // is where to find what to ask YouTube Music for.
 static ytm_track_t queued_tracks[YTM_MAX_HELD];
 static int queued_count;
+static char queued_paths[YTM_MAX_HELD][512];
+// Only the two background workers share the queue snapshot. Never hold
+// this lock during a network request or while posting to the UI.
+static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
+#if YTM_DIRECT
+static char cover_path[512];
+#endif
 
 // The row copied for the prefetch worker before it waits for the download slot.
 static ytm_track_t prefetch_track;
@@ -921,26 +935,38 @@ static bool prepare_track(const ytm_track_t *track, char *path, size_t size);
 
 static bool pf_take(void *user, long id) {
 	(void)user;
+	pthread_mutex_lock(&queue_lock);
 	int index = -1;
 	for (int i = 0; i < queued_count && index < 0; i++) {
 		if (queued_tracks[i].id == id) {
 			index = i;
 		}
 	}
-	if (index < 0) {
-		return false;
+	if (index >= 0) {
+		prefetch_track = queued_tracks[index];
+#if YTM_DIRECT
+		snprintf(cover_path, sizeof(cover_path), "%s", queued_paths[index]);
+#endif
 	}
-	prefetch_track = queued_tracks[index];
-	return true;
+	pthread_mutex_unlock(&queue_lock);
+	return index >= 0;
 }
 
 static void pf_wait_idle(void *user) {
 	(void)user;
-	ytmcache_wait_idle();
+	if (!YTM_DIRECT) ytmcache_wait_idle();
 }
 
 static streampage_prefetch_result_t pf_prepare(void *user, long id) {
 	(void)user;
+#if YTM_DIRECT
+	if (ytmcache_fetch_cover(cover_path, prefetch_track.cover) &&
+		!streampage_prefetch_superseded(&prefetch, id)) {
+		char *path = strdup(cover_path);
+		if (path && !gui_post(cover_ready_async, path)) free(path);
+	}
+	return STREAMPAGE_PREFETCH_OK;
+#endif
 	// The queue may have started playing this id during the idle wait,
 	// before the next watchdog tick can withdraw the request.
 	char path[512];
@@ -953,7 +979,7 @@ static streampage_prefetch_result_t pf_prepare(void *user, long id) {
 
 static bool pf_downloading(void *user, long id) {
 	(void)user;
-	return ytmcache_downloading_id() == id;
+	return !YTM_DIRECT && ytmcache_downloading_id() == id;
 }
 
 static void pf_abandon(void *user) {
@@ -963,7 +989,7 @@ static void pf_abandon(void *user) {
 
 static void pf_post_resume(void *user) {
 	(void)user;
-	gui_post(resume_if_waiting_async, NULL);
+	if (!YTM_DIRECT) gui_post(resume_if_waiting_async, NULL);
 }
 
 static void pf_log_not_found(void *user, long id) {
@@ -983,7 +1009,7 @@ static void pf_log_stale(void *user, long id) {
 
 static void pf_begin(void *user) {
 	(void)user;
-	thread_be_background("ytm prefetch");
+	thread_be_background(YTM_DIRECT ? "ytm cover" : "ytm prefetch");
 }
 
 static uint32_t pf_tick(void *user) {
@@ -1207,10 +1233,10 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	// The guess is less safe than on Qobuz, because the manifest decides the
 	// container: if the track already exists under another name, the real one
 	// is used, which ytmcache_find locates by trying the extensions.
-	static char paths[YTM_MAX_HELD][512];
 	static const char *path_ptr[YTM_MAX_HELD];
 	const char *expected = ytm_expected_mime();
 
+	pthread_mutex_lock(&queue_lock);
 	queued_count = 0;
 	int start = 0;
 	for (int i = 0; i < count && queued_count < YTM_MAX_HELD; i++) {
@@ -1220,14 +1246,15 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 		if (i == index) {
 			start = queued_count;
 			// The tapped one has already downloaded: queue its real name.
-			snprintf(paths[queued_count], sizeof(paths[0]), "%s", path);
-		} else if (!ytmcache_find(tracks[i].id, paths[queued_count], sizeof(paths[0]))) {
-			ytmcache_path(tracks[i].id, expected, paths[queued_count], sizeof(paths[0]));
+			snprintf(queued_paths[queued_count], sizeof(queued_paths[0]), "%s", path);
+		} else if (!ytmcache_find(tracks[i].id, queued_paths[queued_count], sizeof(queued_paths[0]))) {
+			ytmcache_path(tracks[i].id, expected, queued_paths[queued_count], sizeof(queued_paths[0]));
 		}
-		path_ptr[queued_count] = paths[queued_count];
+		path_ptr[queued_count] = queued_paths[queued_count];
 		queued_tracks[queued_count] = tracks[i];
 		queued_count++;
 	}
+	pthread_mutex_unlock(&queue_lock);
 
 	if (queued_count == 0) {
 		return;
@@ -1251,6 +1278,9 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	// more download and must not hold the page back, so it is fetched after
 	// the screen is asked for and the player is refreshed when it lands.
 	gui_post(play_started_async, NULL);
+	if (YTM_DIRECT) {
+		return; // the prepare callback schedules the active cover, including the first
+	}
 
 	ytmcache_write_sidecars(track->id, mime, track->title, track->artist, track->album, track->album_id,
 							  track->track_number, track->cover);
@@ -1262,7 +1292,7 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	}
 
 	// The following tracks are prefetched on their own thread.
-	if (!YTM_DIRECT) prefetch_submit(start);
+	prefetch_submit(start);
 }
 
 static void do_play(int index) { do_play_list(result_tracks, result_count, index); }

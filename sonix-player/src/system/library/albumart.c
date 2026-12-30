@@ -1,5 +1,8 @@
 #include "albumart.h"
 #include "coverchoice.h"
+#if YTM_DIRECT
+#include "src/system/streaming/ytmcache.h"
+#endif
 
 #include "src/system/library/cue.h"
 #include "src/system/decode/decode.h"
@@ -1163,6 +1166,17 @@ bool albumart_load_candidate(const char *filepath, int index, albumart_t *out) {
 
 	if (index < 0 || index >= ALBUMART_CANDIDATES)
 		return false;
+
+#if YTM_DIRECT
+	// A shared stream cache is not an album folder. Its only JPEG may
+	// belong to the previous track while the current cover is in flight.
+	if (index == 1 && ytmcache_track_id(filepath)) {
+		char cover[544];
+		const char *dot = strrchr(filepath, '.');
+		snprintf(cover, sizeof(cover), "%.*s.jpg", (int)(dot - filepath), filepath);
+		return read_whole_file(cover, out);
+	}
+#endif
 
 	// A track of a CUE sheet has no artwork of its own: the picture belongs to
 	// the file the sheet cuts up, or sits in the folder beside it.

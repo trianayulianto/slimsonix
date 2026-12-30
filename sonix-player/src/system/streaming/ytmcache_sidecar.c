@@ -59,9 +59,11 @@ void ytmcache_write_sidecars(long track_id, const char *mime, const char *title,
 		}
 	}
 
-	if (!cover_url || !*cover_url) {
-		return;
-	}
+	ytmcache_fetch_cover(path, cover_url);
+}
+
+bool ytmcache_fetch_cover(const char *path, const char *cover_url) {
+	if (!cover_url || !*cover_url) return false;
 
 	// The name stays "<id>.jpg", and has to.
 	//
@@ -85,22 +87,27 @@ void ytmcache_write_sidecars(long track_id, const char *mime, const char *title,
 
 	struct stat st;
 	if (same_size && stat(cover, &st) == 0 && st.st_size > 0) {
-		return; // already fetched, and at this size
+		return false; // already available when the player requested this track
 	}
 
 	char *body = NULL;
 	size_t len = 0;
 	if (!http_get(cover_url, &body, &len, 4 * 1024 * 1024, FETCH_TIMEOUT_SECS) || !body) {
-		const char *why = http_last_error();
-		fprintf(stderr, "ytmcache: cover '%s' not downloaded: %s\n", cover_url,
-				why && why[0] ? why : "no reason given");
-		return;
+		fprintf(stderr, "ytmcache: cover download failed for track %ld\n", ytmcache_track_id(path));
+		return false;
 	}
 
-	FILE *img = fopen(cover, "wb");
+	// The player may already be looking for this image. Publish only a
+	// complete file, never a partially written JPEG.
+	char tmp[560];
+	snprintf(tmp, sizeof(tmp), "%s.tmp", cover);
+	FILE *img = fopen(tmp, "wb");
+	bool ok = false;
 	if (img) {
-		fwrite(body, 1, len, img);
-		fclose(img);
+		bool written = len && fwrite(body, 1, len, img) == len;
+		ok = fclose(img) == 0 && written && rename(tmp, cover) == 0;
+		if (!ok) remove(tmp);
 	}
 	free(body);
+	return ok;
 }

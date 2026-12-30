@@ -123,6 +123,9 @@ bool ytmcache_owns(const char *path);
 // The cache directory, or NULL with no card.
 const char *ytmcache_dir(void);
 
+// Fetch the matching JPEG only, without rewriting tags or acquiring audio.
+bool ytmcache_fetch_cover(const char *path, const char *cover_url);
+
 // Writes beside the track what the API knows and the file does not: title,
 // artist, album (in `<file>.tags`) and the cover (in `<stem>.jpg`).
 //
