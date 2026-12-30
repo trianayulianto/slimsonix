@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include "src/system/streaming/ytm_auth.h"
+#include "src/system/net/http.h"
 
 // YouTube Music.
 //
@@ -271,6 +272,7 @@ typedef struct {
 // hundred characters each, and the two history URLs are of the same order).
 // The caller allocates it, and it must not go on the stack of a small thread.
 bool ytm_track_stream(long track_id, ytm_stream_t *out);
+bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op);
 
 // The URL of a DASH segment: `media_template` with $Number$ substituted. False
 // when it does not fit.

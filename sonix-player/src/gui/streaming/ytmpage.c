@@ -824,6 +824,11 @@ static void downloading_note_async(void *user) {
 }
 
 bool ytmpage_prepare_track(const char *path) {
+#if YTM_DIRECT
+	waiting_for_track = false;
+	ytmcache_set_network_wanted(ytmcache_track_id(path) > 0);
+	return true; // The playback thread resolves the active ID only.
+#endif
 	if (!ytmcache_owns(path)) {
 		waiting_for_track = false;
 		return true; // not a YouTube Music file
@@ -1138,6 +1143,18 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	// bandwidth belongs to this one.
 	streamturn_abandon_all();
 
+	char path[512];
+#if YTM_DIRECT
+	const char *mime = ytm_expected_mime();
+	// Existing names are useful for sidecars, never for codec selection.
+	if (!ytmcache_find(track->id, path, sizeof(path)))
+		ytmcache_path(track->id, mime, path, sizeof(path));
+	if (!path[0]) {
+		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
+		return;
+	}
+	ytmcache_prepare_metadata();
+#else
 	ytm_stream_t *stream = calloc(1, sizeof(*stream));
 	if (!stream) {
 		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
@@ -1151,7 +1168,6 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 		return;
 	}
 
-	char path[512];
 	int duration = track->duration > 0 ? track->duration : stream->duration_secs;
 	if (!ytmcache_start(track->id, stream, duration, path, sizeof(path))) {
 		// The cache says what went wrong: no card, no network, card full. The
@@ -1172,6 +1188,7 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 
 	// One more track in the cache; it prunes itself from time to time.
 	ytmcache_note_played(path);
+#endif
 
 	// Tags before starting playback: that is when device_state reads the
 	// metadata, and a moment later would be too late.
@@ -1245,7 +1262,7 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	}
 
 	// The following tracks are prefetched on their own thread.
-	prefetch_submit(start);
+	if (!YTM_DIRECT) prefetch_submit(start);
 }
 
 static void do_play(int index) { do_play_list(result_tracks, result_count, index); }
@@ -1358,7 +1375,13 @@ static streampage_queue_t queue;
 // page's playlist and cache.
 static void queue_watch_cb(lv_timer_t *timer) {
 	(void)timer;
+#if YTM_DIRECT
+	char path[512];
+	audio_get_current_file(path, sizeof(path));
+	ytmcache_set_network_wanted(ytmcache_track_id(path) > 0 && audio_get_status() != AUDIO_STATUS_STOPPED);
+#else
 	streampage_queue_tick(&queue);
+#endif
 }
 
 // ---------------------------------------------------------------------------

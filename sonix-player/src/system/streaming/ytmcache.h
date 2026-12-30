@@ -43,6 +43,7 @@
 // it).
 void ytmcache_set_root(const char *sd_root);
 bool ytmcache_ready(void);
+void ytmcache_prepare_metadata(void);
 
 // The path this track would have. Says nothing about whether it exists.
 void ytmcache_path(long track_id, const char *mime, char *out, size_t size);

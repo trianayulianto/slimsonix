@@ -852,13 +852,16 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 		conn_close_op(&conn, op);
 		return false; // the caller decides whether to follow
 	}
+	if (req->content_range) {
+		header_value(headers, "Content-Range", *req->content_range, sizeof(*req->content_range));
+	}
 	// An API's 4xx is not silence: the body carries the reason, and that is
 	// what to show instead of "it did not work". Callers opt in.
 	// Any 2xx is fine for callers that allow a missing body: a DELETE's
 	// success is read from the status code, and that code is 204.
 	bool ok_status = status == 200 || (req->allow_empty_body && status >= 200 && status < 300);
 	if (!ok_status && !(want_error_body && status >= 400 && status < 500)) {
-		fprintf(stderr, "http: %s%s -> status %d\n", u->host, u->path, status);
+		fprintf(stderr, "http: %s%s -> status %d\n", u->host, req->content_range ? "" : u->path, status);
 		// The status goes into last_error as well as the log, so that a server
 		// that answered by saying no is not reported to the caller as silence.
 		if (!last_error[0]) {
@@ -890,7 +893,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 			if (!checked_content_length(length_text, &claimed)) {
 				// A non-numeric or overflowing length frames nothing: no body
 				// is delivered from it (§8.4, reject before reading).
-				fprintf(stderr, "http: %s%s -> malformed Content-Length\n", u->host, u->path);
+				fprintf(stderr, "http: %s%s -> malformed Content-Length\n", u->host, req->content_range ? "" : u->path);
 				conn_close_op(&conn, op);
 				free(body.data);
 				return false;
@@ -914,7 +917,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 				// A wake that ended this read is the caller's deliberate
 				// stop, not a broken response -- and its log stays quiet.
 				if (!http_op_woken_current(op)) {
-					fprintf(stderr, "http: %s%s -> body cut short\n", u->host, u->path);
+					fprintf(stderr, "http: %s%s -> body cut short\n", u->host, req->content_range ? "" : u->path);
 				}
 				conn_close_op(&conn, op);
 				free(body.data);
@@ -944,7 +947,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 			}
 			body.used = 0;
 		} else {
-			fprintf(stderr, "http: %s%s -> %d with no body\n", u->host, u->path, status);
+			fprintf(stderr, "http: %s%s -> %d with no body\n", u->host, req->content_range ? "" : u->path, status);
 			return false;
 		}
 	}
@@ -976,6 +979,7 @@ bool http_request(const char *url, const http_req_t *req, char **out, size_t *ou
 	if (!url || !out) {
 		return false;
 	}
+	if (req->content_range) (*req->content_range)[0] = 0;
 	if (status_out) {
 		*status_out = 0;
 	}

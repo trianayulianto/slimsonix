@@ -107,6 +107,7 @@ static bool session_refused;
 static pthread_mutex_t session_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static __thread char last_error[256];
+static __thread http_op_t *resolver_op; // scoped to ytm_track_stream_op, including visitor refresh
 
 // The visitor id YouTube hands every anonymous client (responseContext.
 // visitorData). A player request without one is far more likely to meet "Sign
@@ -525,6 +526,7 @@ static bool music_call(const char *endpoint, const char *query, const char *fiel
 			free(body);
 			return false;
 		}
+		req.op = resolver_op;
 		bool ok = http_request(url, &req, text, &len, YTM_BODY_LIMIT, YTM_TIMEOUT_SECS, &status);
 		if (!ok || !*text) {
 			const char *why = http_last_error();
@@ -1679,6 +1681,7 @@ static bool try_player(const player_client_t *c, const char *video_id, ytm_strea
 	char *text = NULL;
 	size_t len = 0;
 	int status = 0;
+	req.op = resolver_op;
 	if (!http_request(YTM_PLAYER_API, &req, &text, &len, YTM_BODY_LIMIT, YTM_TIMEOUT_SECS, &status) || !text) {
 		free(text);
 		snprintf(reason, reason_size, "%s", tr("ytm_cannot_reach_ytm"));
@@ -1783,6 +1786,7 @@ bool ytm_track_stream(long track_id, ytm_stream_t *out) {
 			// Up to three visitor ids per client: some ids land in an A/B test
 			// that refuses everything, a new one does not (Morphe does the same).
 			for (int attempt = 0; attempt < 3; attempt++) {
+				if (http_op_cancelled(resolver_op)) return false;
 				char visitor[8];
 				current_visitor(visitor, sizeof(visitor));
 				if (!visitor[0]) {
@@ -1792,10 +1796,11 @@ bool ytm_track_stream(long track_id, ytm_stream_t *out) {
 					printf("ytmusic: %s via %s, %ld bytes\n", video_id, name, out->content_length);
 					return true;
 				}
-				printf("ytmusic: %s refused by %s: %s\n", video_id, name, reason);
+				if (!resolver_op) printf("ytmusic: %s refused by %s: %s\n", video_id, name, reason);
 				if (!strstr(reason, "bot") && !strstr(reason, "LOGIN")) {
 					break; // not a visitor problem: the next client may do better
 				}
+				if (http_op_cancelled(resolver_op)) return false;
 				renew_visitor();
 			}
 		}
@@ -2129,4 +2134,11 @@ char *ytm_lyrics(const char *video_id, char *source, size_t source_size) {
 		words = NULL;
 	}
 	return words;
+}
+
+bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op) {
+	resolver_op = op;
+	bool ok = ytm_track_stream(id, out);
+	resolver_op = NULL;
+	return ok;
 }

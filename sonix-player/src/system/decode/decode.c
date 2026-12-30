@@ -586,6 +586,8 @@ typedef struct {
 } mp3_index_t;
 
 struct decoder {
+	decode_source direct;
+	int direct_status;
 	decode_format_t format;
 	int channels;
 	int sample_rate;
@@ -2155,6 +2157,22 @@ static decoder_t *decoder_open_cue(const char *sheet_path, int track, decode_for
 	return dec;
 }
 
+decoder_t *decoder_from_direct(decode_source source, bool opus) {
+	decoder_t *dec = calloc(1, sizeof(*dec));
+	if (!dec) {
+		decoder_source_close(&source);
+		return NULL;
+	}
+	dec->direct = source;
+	dec->format = opus ? DECODE_FORMAT_OPUS : DECODE_FORMAT_AAC_ADTS;
+	dec->channels = source.channels;
+	dec->sample_rate = source.rate;
+	dec->total_pcm_frames = (uint64_t)source.duration_ms * source.rate / 1000;
+	return dec;
+}
+
+int decoder_direct_status(const decoder_t *dec) { return dec->direct_status; }
+
 decoder_t *decoder_open(const char *filepath, decode_format_t format) {
 	char sheet[512];
 	int track = cue_split_path(filepath, sheet, sizeof(sheet));
@@ -2712,6 +2730,10 @@ static uint64_t cue_took(decoder_t *dec, uint64_t got) {
 }
 
 uint64_t decoder_read_pcm_frames_s16(decoder_t *dec, uint64_t frame_count, short *pBuffer) {
+	if (dec && dec->direct.ctx) {
+		dec->direct_status = decoder_source_read(&dec->direct, pBuffer, frame_count, false);
+		return dec->direct_status > 0 ? dec->direct_status : 0;
+	}
 	frame_count = cue_clamp(dec, frame_count);
 	if (frame_count == 0) {
 		return 0; // the track ends here, even though the file goes on
@@ -2930,6 +2952,9 @@ bool decoder_take_starved(decoder_t *dec) {
 }
 
 int decoder_seek_to_frame(decoder_t *dec, uint64_t frame_index) {
+	if (dec && dec->direct.ctx) {
+		return decoder_source_seek(&dec->direct, frame_index * 1000 / dec->sample_rate);
+	}
 	if (!dec)
 		return 0;
 
@@ -3118,6 +3143,11 @@ int decoder_seek_to_frame(decoder_t *dec, uint64_t frame_index) {
 }
 
 void decoder_close(decoder_t *dec) {
+	if (dec && dec->direct.ctx) {
+		decoder_source_close(&dec->direct);
+		free(dec);
+		return;
+	}
 	if (!dec)
 		return;
 

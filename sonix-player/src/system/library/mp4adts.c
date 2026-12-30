@@ -173,7 +173,7 @@ static bool find_asc(const uint8_t *d, const box_t *moov, asc_t *asc) {
 
 // --- writing -----------------------------------------------------------------
 
-static bool write_frame(FILE *out, const asc_t *asc, const uint8_t *frame, size_t len) {
+static bool write_frame(stream_output out, const asc_t *asc, const uint8_t *frame, size_t len) {
 	size_t total = len + 7;
 	if (total > 0x1FFF) {
 		return false;
@@ -190,14 +190,14 @@ static bool write_frame(FILE *out, const asc_t *asc, const uint8_t *frame, size_
 	h[4] = (uint8_t)((total >> 3) & 0xFF);
 	h[5] = (uint8_t)(((total & 0x07) << 5) | 0x1F);
 	h[6] = 0xFC;
-	return fwrite(h, 1, 7, out) == 7 && fwrite(frame, 1, len, out) == len;
+	return stream_emit(out, h, 7) && stream_emit(out, frame, len);
 }
 
 // One moof: its traf's trun lists the sample sizes, and the samples sit at
 // base + data_offset, base being the moof itself (default-base-is-moof, which
 // is what DASH segments use; with an explicit base the explicit one wins).
 static mp4adts_result_t do_moof(const uint8_t *d, size_t size, const box_t *moof, uint32_t trex_size,
-								const asc_t *asc, FILE *out, long *frames) {
+								const asc_t *asc, stream_output out, long *frames) {
 	size_t at = moof->payload;
 	box_t traf;
 	while (read_box(d, at, moof->end, &traf)) {
@@ -253,6 +253,7 @@ static mp4adts_result_t do_moof(const uint8_t *d, size_t size, const box_t *moof
 			p += 8;
 			int64_t data_offset = 0;
 			if (flags & 0x01) {
+				if (p + 4 > trun.end) return MP4ADTS_BROKEN;
 				data_offset = (int32_t)be32(d + p);
 				p += 4;
 			}
@@ -278,7 +279,7 @@ static mp4adts_result_t do_moof(const uint8_t *d, size_t size, const box_t *moof
 				if (flags & 0x800) {
 					p += 4;
 				}
-				if (p > trun.end || sample == 0 || pos + sample > size) {
+				if (p > trun.end || sample == 0 || pos > size || sample > size - pos) {
 					return MP4ADTS_BROKEN;
 				}
 				if (!write_frame(out, asc, d + pos, sample)) {
@@ -332,7 +333,7 @@ mp4adts_result_t mp4adts_convert(const uint8_t *d, size_t size, FILE *out, long 
 			continue;
 		}
 		any_moof = true;
-		mp4adts_result_t r = do_moof(d, size, &b, trex_size, &asc, out, &frames);
+		mp4adts_result_t r = do_moof(d, size, &b, trex_size, &asc, (stream_output){NULL, out}, &frames);
 		if (r != MP4ADTS_OK) {
 			return r;
 		}
@@ -384,7 +385,7 @@ static box_peek_t peek_box(const uint8_t *d, size_t len, size_t at, box_t *b) {
 }
 
 struct mp4adts_stream {
-	FILE *out;
+	stream_output out;
 	uint8_t *buf;
 	size_t len;
 	size_t cap;
@@ -398,11 +399,16 @@ struct mp4adts_stream {
 
 
 mp4adts_stream_t *mp4adts_stream_begin(FILE *out) {
+	return mp4adts_stream_output(NULL, out);
+}
+
+mp4adts_stream_t *mp4adts_stream_output(stream_write_fn write, void *ctx) {
+	if (!write && !ctx) return NULL;
 	mp4adts_stream_t *s = calloc(1, sizeof(*s));
 	if (!s) {
 		return NULL;
 	}
-	s->out = out;
+	s->out = (stream_output){write, ctx};
 	s->result = MP4ADTS_OK;
 	return s;
 }
@@ -414,7 +420,8 @@ mp4adts_result_t mp4adts_stream_feed(mp4adts_stream_t *s, const uint8_t *data, s
 	if (s->result != MP4ADTS_OK) {
 		return s->result;
 	}
-	if (len && !utils_growbuf_append(&s->buf, &s->len, &s->cap, data, len)) {
+	if ((s->out.write && len > STREAM_STAGE_MAX - s->len) ||
+		(len && !utils_growbuf_append(&s->buf, &s->len, &s->cap, data, len))) {
 		s->result = MP4ADTS_BROKEN;
 		return s->result;
 	}
@@ -486,10 +493,47 @@ mp4adts_result_t mp4adts_stream_feed(mp4adts_stream_t *s, const uint8_t *data, s
 	}
 }
 
+bool mp4adts_complete(const mp4adts_stream_t *s) {
+	return s && !s->result && !s->len && s->frames > 0;
+}
+
 void mp4adts_stream_end(mp4adts_stream_t *s) {
 	if (!s) {
 		return;
 	}
 	free(s->buf);
 	free(s);
+}
+
+// Flat DASH sidx. Validate even entries after the target before publishing.
+bool mp4_locate(const uint8_t *d, size_t len, uint64_t total, uint32_t ms, uint32_t rate, mp4_point *out) {
+	box_t b;
+	if (!d || !out || !rate || len > MP4_PREFIX_MAX || len > total || !find_child(d, 0, len, "sidx", &b))
+		return false;
+	const uint8_t *p = d + b.payload;
+	size_t n = b.end - b.payload;
+	if (n < 24 || p[0] > 1 || (be32(p) & 0xffffff)) return false;
+	size_t header = p[0] ? 32 : 24;
+	uint32_t scale = be32(p + 8);
+	if (!scale || n < header) return false;
+	uint64_t gap = p[0] ? be64(p + 20) : be32(p + 16);
+	unsigned count = be32(p + header - 4) & 65535;
+	if (gap > total - b.end || count > 4096 || n != header + 12 * count) return false;
+	uint64_t offset = b.end + gap, ticks = 0, target = (uint64_t)ms * scale / 1000;
+	mp4_point point = {.init_len = b.start};
+	p += header;
+	for (unsigned i = 0; i < count; i++, p += 12) {
+		uint32_t bytes = be32(p), duration = be32(p + 4);
+		if (!duration || bytes < 16 || bytes >> 31 || bytes > total - offset) return false;
+		if (ticks <= target && target < ticks + duration) {
+			point.offset = offset;
+			point.discard = (target - ticks) * rate / scale;
+		}
+		ticks += duration;
+		offset += bytes;
+	}
+	if (!point.offset) return false;
+	point.duration_ms = ticks * 1000 / scale;
+	*out = point;
+	return true;
 }

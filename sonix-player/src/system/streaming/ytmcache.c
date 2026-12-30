@@ -206,6 +206,7 @@ bool ytmcache_find(long track_id, char *out, size_t size) {
 }
 
 static bool ensure_dir(void) { return streamcache_store_ensure_dir(&store); }
+void ytmcache_prepare_metadata(void) { (void)ensure_dir(); }
 
 long ytmcache_bytes(void) { return (long)streamcache_store_bytes(&store); }
 

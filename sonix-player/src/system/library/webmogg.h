@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
+#include "stream_output.h"
 
 // WebM holding Opus -> Ogg Opus.
 //
@@ -43,6 +43,7 @@ typedef struct webmogg_stream webmogg_stream_t;
 // NULL when the caller is out of memory. `out` must stay open until
 // webmogg_stream_end().
 webmogg_stream_t *webmogg_stream_begin(FILE *out);
+webmogg_stream_t *webmogg_stream_output(stream_write_fn write, void *ctx);
 
 // Appends `len` bytes and writes every cluster that has become complete.
 // WEBMOGG_OK while more bytes are still wanted. Any other result is final.
@@ -56,4 +57,20 @@ webmogg_result_t webmogg_stream_feed(webmogg_stream_t *s, const uint8_t *data, s
 // `out`.
 webmogg_result_t webmogg_stream_end(webmogg_stream_t *s);
 
+// Zero-initialize per track. Feed successive Cluster headers through Timestamp.
+#define WEBM_POINTS 2048
+typedef struct {
+	uint64_t offset, frame; // absolute source byte and raw 48 kHz sample
+} webm_point;
+typedef struct {
+	webm_point points[WEBM_POINTS];
+	uint64_t next;
+	unsigned count;
+} webm_index;
+bool webm_cluster(webm_index *idx, const uint8_t *d, size_t len, uint64_t offset, uint64_t total, uint32_t scale_ns);
+// False if more headers needed or invalid target. Decoder applies OpusHead pre-skip on each restart.
+bool webm_locate(const webm_index *idx, uint64_t total, uint32_t duration_ms, uint32_t ms,
+				 uint16_t pre_skip, uint32_t preroll_ms, uint64_t *offset, uint64_t *discard);
+
+bool webm_init_length(const uint8_t *d, size_t len, size_t *init, uint32_t *scale);
 #endif /* WEBMOGG_H */

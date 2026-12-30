@@ -327,6 +327,7 @@ typedef struct {
 	// write, headers and every body read, and honors the cancellation flag.
 	http_op_t *op;
 
+	char (*content_range)[96]; // Optional final response metadata (empty if absent).
 } http_req_t;
 
 // Like http_get_ex(), but with the method and body chosen by the caller.

@@ -56,3 +56,7 @@ __pycache__/
 sonix-player/tmp/
 tmp/
 build/
+
+sonix-player/build_host_direct/
+sonix-player/build_target_direct/
+sonix-player/sonix_player*_direct

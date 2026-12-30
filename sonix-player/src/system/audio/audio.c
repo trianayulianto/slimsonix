@@ -19,6 +19,7 @@
 #include "src/system/device/power.h"
 #include "src/system/core/utils.h"
 #include "src/system/streaming/ytmcache.h"
+#include "ytmplay.h"
 
 #include <pthread.h>
 #include <stdbool.h>
@@ -254,7 +255,8 @@ static bool play_request = false;
 // stopped coming back for work -- which is what a stall looks like from
 // outside: the interface answers, the request is logged, and no track starts.
 // Read by the watchdog in main.c.
-static long play_request_ms;
+static long play_request_ms, selected_ms;
+static bool direct_aborted;
 static bool write_fail_retry_used = false; // one automatic track retry per play request
 
 // What audio_quiet_ms() reads: whether a track is being started or a PCM is
@@ -3606,8 +3608,11 @@ static int bluetooth_decimation(int sample_rate, int channels, int out_bits, boo
 static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// A held stream is still playing while the file opens: top it up first.
 	gapless_keep_fed();
-	decoder_t *dec = decoder_open(filepath, format);
-	if (!dec) {
+	long direct = direct_id(filepath);
+	bool buffering = false, first_output = true;
+	unsigned stalls = 0;
+	decoder_t *dec = direct ? direct_open(direct) : decoder_open(filepath, format);
+	if (!direct && !dec) {
 		// A busy card (a cover decoding, the library scanning) can make the
 		// first open fail transiently; one more try costs nothing and saves
 		// the track.
@@ -3628,7 +3633,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// So it waits: while the file grows, bytes are arriving and retrying is
 	// worthwhile. The wait gives up on any command (another track, a stop, a
 	// pause), so it blocks nothing.
-	for (int wait = 0; !dec && growfile_is_growing(filepath) && wait < DECODER_GROW_RETRIES; wait++) {
+	for (int wait = 0; !direct && !dec && growfile_is_growing(filepath) && wait < DECODER_GROW_RETRIES; wait++) {
 		pthread_mutex_lock(&audio_mutex);
 		bool leave = audio_command != AUDIO_CMD_PLAY || play_request || stop_thread;
 		pthread_mutex_unlock(&audio_mutex);
@@ -3649,8 +3654,10 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	if (!dec) {
 		fprintf(stderr, "Audio: Failed to open decoder for: %s\n", filepath);
 		pthread_mutex_lock(&audio_mutex);
-		audio_command = AUDIO_CMD_STOP;
-		playback_status = AUDIO_STATUS_STOPPED;
+		if (!play_request) {
+			audio_command = AUDIO_CMD_STOP;
+			playback_status = AUDIO_STATUS_STOPPED;
+		}
 		pthread_mutex_unlock(&audio_mutex);
 		return;
 	}
@@ -3698,8 +3705,13 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	}
 
 	pthread_mutex_lock(&audio_mutex);
+	if (direct && (play_request || audio_command == AUDIO_CMD_STOP)) {
+		pthread_mutex_unlock(&audio_mutex);
+		decoder_close(dec);
+		return;
+	}
 	progress_total_secs = (double)total_frames / sample_rate;
-	progress_current_secs = opening_position();
+	progress_current_secs = direct ? 0 : opening_position();
 	progress_floor_secs = -1.0;
 	stream_sample_rate = sample_rate;
 	stream_channels = channels;
@@ -3815,7 +3827,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// audiobooks, which are AAC and so always 16-bit, and a hi-res FLAC has no
 	// business being played at 1.5x. NULL simply means the feature is not
 	// available and playback runs at 1.0.
-	speed_t *stretch = (out_bits == 16) ? speed_open(channels, sample_rate) : NULL;
+	speed_t *stretch = (!direct && out_bits == 16) ? speed_open(channels, sample_rate) : NULL;
 	decoder_fill_t fill_ctx = {dec};
 	health_t health;
 	health_start(&health);
@@ -3827,7 +3839,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	decoder_t *xfade_dec = NULL;
 	void *xfade_buf = NULL;
 	bool xfade_active = false;
-	bool xfade_decided = false;
+	bool xfade_decided = direct != 0;
 	double xfade_elapsed = 0.0;
 	int xfade_rewind_frames = 0;
 	int xfade_out_gain = 0, xfade_in_gain = 0;
@@ -3842,6 +3854,8 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 		if (seek_request) {
 			double target = seek_target_secs;
 			seek_request = false;
+			if (direct)
+				direct_seeking(true);
 			pthread_mutex_unlock(&audio_mutex);
 
 			uint64_t target_frame = (uint64_t)(target * sample_rate);
@@ -3906,7 +3920,19 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 			// decoder was rather than leaving it nowhere: the music carries on
 			// from where it was, far better than playback dying for good.
 			uint64_t was_at = (uint64_t)(bytes_played / frame_bytes);
-			if (!decoder_seek_to_frame(dec, target_frame)) {
+			bool moved = decoder_seek_to_frame(dec, target_frame);
+			if (direct) {
+				pthread_mutex_lock(&audio_mutex);
+				direct_seeking(false);
+				bool stale = seek_request || play_request || audio_command == AUDIO_CMD_STOP;
+				pthread_mutex_unlock(&audio_mutex);
+				if (stale) continue;
+				if (!moved) {
+					fprintf(stderr, "YTM Direct: seek failed\n");
+					break;
+				}
+			}
+			if (!moved) {
 				// The decoder would not move. Keep the position it really has:
 				// a file still growing whose end is not written cannot be
 				// seeked, and pretending the bar went where the finger asked
@@ -3940,7 +3966,8 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 
 			bytes_played = (int64_t)(target_frame * frame_bytes);
 			pthread_mutex_lock(&audio_mutex);
-			progress_current_secs = (double)bytes_played / bytes_per_sec;
+			if (!direct || (!seek_request && !play_request && audio_command != AUDIO_CMD_STOP))
+				progress_current_secs = (double)bytes_played / bytes_per_sec;
 			pthread_mutex_unlock(&audio_mutex);
 			continue;
 		}
@@ -4222,6 +4249,13 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 			}
 		}
 
+		if (direct && !frames_read && decoder_direct_status(dec) == SR_EMPTY) {
+			if (!buffering) fprintf(stderr, "YTM Direct: rebuffer=%u\n", ++stalls);
+			buffering = true;
+			usleep(10000);
+			continue;
+		}
+		buffering = false;
 		// Has the decoder reached the edge of the download? Two signals:
 		//
 		//   * the read came back short (the simple case);
@@ -4300,7 +4334,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 			// Growing AAC and Opus can report zero frames for their entire
 			// lifetime. A failed download still ends in a decodable file, not
 			// in a completed song, even if only its last range was lost.
-			bool cut_short = ytmcache_incomplete(filepath) ||
+			bool cut_short = direct ? decoder_direct_status(dec) != SR_EOF : ytmcache_incomplete(filepath) ||
 							 (declared > 0 && sample_rate > 0 && reached + (uint64_t)sample_rate < declared);
 
 			pthread_mutex_lock(&audio_mutex);
@@ -4311,7 +4345,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 			bool natural_end = !cut_short;
 			audio_command = AUDIO_CMD_STOP;
 			playback_status = AUDIO_STATUS_STOPPED;
-			track_completed = natural_end;
+			track_completed = natural_end && !direct;
 			pthread_mutex_unlock(&audio_mutex);
 			played_to_the_end = natural_end;
 			if (xfade_active && natural_end) {
@@ -4322,7 +4356,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 				xfade_prepared = false;
 				pthread_mutex_unlock(&audio_mutex);
 			}
-			if (natural_end && completion_hook) {
+			if (!direct && natural_end && completion_hook) {
 				completion_hook();
 			}
 
@@ -4423,6 +4457,10 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 
 		bt_seek_probe_report(pcm_handle);
 		bt_start_probe_note(pcm_handle, written, out_rate);
+		if (first_output && written > 0 && ytmcache_owns(filepath)) {
+			fprintf(stderr, "YTM: actual=%s first_pcm_ms=%ld\n", decoder_codec_name(dec), log_ms()-selected_ms);
+			first_output = false;
+		}
 
 		// The position moves by INPUT frames: at 1.5x, one period written to
 		// the card is a period and a half of the book. Scaled by how much of
@@ -4447,7 +4485,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	// reason behind each.
 	//
 	// Over Bluetooth only while the handle is live: see bt_hold_usable().
-	bool keep_open = pcm_handle && gapless_enabled && played_to_the_end && !is_paused && !passthrough &&
+	bool keep_open = !direct && pcm_handle && gapless_enabled && played_to_the_end && !is_paused && !passthrough &&
 					 (!pcm_is_bluetooth(pcm_handle) || bt_hold_usable(pcm_handle));
 	bool switch_hold = !keep_open && !played_to_the_end && bt_hold_for_switch(pcm_handle, is_paused, passthrough);
 	if (keep_open || switch_hold) {
@@ -4541,6 +4579,14 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 	free(buffer);
 	speed_close(stretch);
 	decoder_close(dec);
+	if (direct) {
+		fprintf(stderr, "YTM Direct: closed rebuffer_count=%u\n", stalls);
+		pthread_mutex_lock(&audio_mutex);
+		bool notify = played_to_the_end && !play_request && !direct_aborted;
+		if (notify) track_completed = true;
+		pthread_mutex_unlock(&audio_mutex);
+		if (notify && completion_hook) completion_hook();
+	}
 }
 
 static void play_file(const char *filepath) {
@@ -4671,6 +4717,9 @@ static void *playback_thread_func(void *arg) {
 
 		char filepath[512];
 		strncpy(filepath, current_filepath, sizeof(filepath));
+		direct_arm();
+		direct_aborted = false;
+		selected_ms = play_request_ms;
 		play_request = false;
 		play_request_ms = 0;
 		track_starting = true;
@@ -4739,6 +4788,7 @@ int audio_play(const char *filepath) {
 	pthread_mutex_lock(&audio_mutex);
 	restart_fresh_pending = false; // an explicit play beats the armed restart
 	strncpy(current_filepath, filepath, sizeof(current_filepath) - 1);
+	direct_cancel();
 	play_request = true;
 	play_request_ms = log_ms();
 	write_fail_retry_used = false;
@@ -4793,6 +4843,7 @@ int audio_play_at(const char *filepath, double start_secs) {
 	restart_fresh_pending = false; // an explicit play beats the armed restart
 	strncpy(current_filepath, filepath, sizeof(current_filepath) - 1);
 	current_filepath[sizeof(current_filepath) - 1] = '\0';
+	direct_cancel();
 	play_request = true;
 	play_request_ms = log_ms();
 	write_fail_retry_used = false;
@@ -4818,6 +4869,7 @@ int audio_play_paused(const char *filepath, double start_secs) {
 	restart_fresh_pending = false; // an explicit play beats the armed restart
 	strncpy(current_filepath, filepath, sizeof(current_filepath) - 1);
 	current_filepath[sizeof(current_filepath) - 1] = '\0';
+	direct_cancel();
 	play_request = true;
 	play_request_ms = log_ms();
 	write_fail_retry_used = false;
@@ -4918,6 +4970,8 @@ bool audio_suspend_freeze(int timeout_ms) {
 	double total = progress_total_secs;
 
 	// STOP, exactly as the user would send it, and a wake-up for any waiter.
+	direct_aborted = true;
+	direct_cancel();
 	audio_command = AUDIO_CMD_STOP;
 	playback_status = AUDIO_STATUS_STOPPED;
 	seek_request = false;
@@ -5009,6 +5063,8 @@ void audio_resume(void) {
 void audio_stop(void) {
 	printf("stopping\n");
 	pthread_mutex_lock(&audio_mutex);
+	direct_aborted = true;
+	direct_cancel();
 	audio_command = AUDIO_CMD_STOP;
 	playback_status = AUDIO_STATUS_STOPPED;
 	seek_request = false;
@@ -5119,7 +5175,8 @@ void audio_seek(double seconds) {
 	printf("seeking to %.2f seconds\n", seconds);
 
 	pthread_mutex_lock(&audio_mutex);
-	progress_current_secs = seconds; // the bar follows the finger, not the decoder
+	if (direct_id(current_filepath)) direct_interrupt_seek();
+	else progress_current_secs = seconds; // the bar follows the finger, not the decoder
 	progress_floor_secs = -1.0;		// and a deliberate jump outranks the pause floor
 	if (restart_fresh_pending) {
 		// Paused through a suspend: there is no track context to take the

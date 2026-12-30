@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "decode_source.h"
 
 // Compressed formats supported through the unified decoder below. WAV is
 // uncompressed PCM and is handled separately in audio.c.
@@ -49,6 +50,8 @@ typedef enum {
 } decode_format_t;
 
 typedef struct decoder decoder_t;
+decoder_t *decoder_from_direct(decode_source source, bool opus);
+int decoder_direct_status(const decoder_t *dec);
 
 // Determine which decoder (if any) handles this file, based on its extension.
 decode_format_t decode_detect_format(const char *filepath);

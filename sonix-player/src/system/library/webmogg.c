@@ -129,7 +129,7 @@ static uint32_t crc_update(uint32_t crc, const uint8_t *p, size_t n) {
 #define PAGE_MAX_PACKETS 50 // about a second of 20 ms packets
 
 typedef struct {
-	FILE *out;
+	stream_output out;
 	uint32_t serial;
 	uint32_t sequence;
 	// The page being filled.
@@ -167,7 +167,7 @@ static bool page_flush(ogg_t *o, uint8_t flags) {
 	for (int i = 0; i < 4; i++) {
 		h[22 + i] = (uint8_t)(crc >> (8 * i));
 	}
-	bool ok = fwrite(h, 1, hlen, o->out) == hlen && fwrite(o->body, 1, o->body_len, o->out) == o->body_len;
+	bool ok = stream_emit(o->out, h, hlen) && stream_emit(o->out, o->body, o->body_len);
 	o->sequence++;
 	o->segments = 0;
 	o->packets = 0;
@@ -395,7 +395,7 @@ webmogg_result_t webmogg_convert(const uint8_t *d, size_t size, FILE *out, long 
 	memset(&w, 0, sizeof(w));
 	w.d = d;
 	w.size = size;
-	w.ogg.out = out;
+	w.ogg.out.ctx = out;
 	w.ogg.serial = 0x59544D55; // "YTMU": any number will do for one stream
 
 	size_t head = 0, head_len = 0;
@@ -531,7 +531,7 @@ static el_peek_t peek_element(const uint8_t *d, size_t len, size_t at, uint32_t 
 }
 
 struct webmogg_stream {
-	FILE *out;
+	stream_output out;
 	uint8_t *buf;
 	size_t len;
 	size_t cap;
@@ -544,14 +544,19 @@ struct webmogg_stream {
 
 
 webmogg_stream_t *webmogg_stream_begin(FILE *out) {
+	return webmogg_stream_output(NULL, out);
+}
+
+webmogg_stream_t *webmogg_stream_output(stream_write_fn write, void *ctx) {
+	if (!write && !ctx) return NULL;
 	webmogg_stream_t *s = calloc(1, sizeof(*s));
 	if (!s) {
 		return NULL;
 	}
 	crc_init();
-	s->out = out;
+	s->out = (stream_output){write, ctx};
 	s->result = WEBMOGG_OK;
-	s->w.ogg.out = out;
+	s->w.ogg.out = s->out;
 	s->w.ogg.serial = 0x59544D55; // "YTMU", as in webmogg_convert()
 	return s;
 }
@@ -578,7 +583,8 @@ webmogg_result_t webmogg_stream_feed(webmogg_stream_t *s, const uint8_t *data, s
 	if (s->result != WEBMOGG_OK) {
 		return s->result;
 	}
-	if (len && !utils_growbuf_append(&s->buf, &s->len, &s->cap, data, len)) {
+	if ((s->out.write && len > STREAM_STAGE_MAX - s->len) ||
+		(len && !utils_growbuf_append(&s->buf, &s->len, &s->cap, data, len))) {
 		s->result = WEBMOGG_BROKEN;
 		return s->result;
 	}
@@ -688,3 +694,5 @@ webmogg_result_t webmogg_stream_end(webmogg_stream_t *s) {
 	free(s);
 	return r;
 }
+
+#include "webmogg_index.inc"

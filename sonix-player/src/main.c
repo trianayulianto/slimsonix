@@ -2346,6 +2346,7 @@ static bool touch_latency_probe_on(void) {
 }
 
 int main(int argc, char **argv) {
+	fprintf(stderr, "YTM build: %s\n", YTM_DIRECT ? "Direct" : "Cached");
 	// Before anything at all -- before the signal guards, before the allocator
 	// is tuned, before a display is opened. thttpd runs this same binary as the
 	// transfer page's directory listing (see src/system/webcgi.h), and in that

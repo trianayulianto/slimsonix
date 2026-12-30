@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdio.h>
+#include "stream_output.h"
 
 // Fragmented MP4 holding AAC -> raw AAC with ADTS headers.
 //
@@ -46,6 +46,7 @@ typedef struct mp4adts_stream mp4adts_stream_t;
 // NULL when the caller is out of memory. `out` must stay open until
 // mp4adts_stream_end().
 mp4adts_stream_t *mp4adts_stream_begin(FILE *out);
+mp4adts_stream_t *mp4adts_stream_output(stream_write_fn write, void *ctx);
 
 // Appends `len` bytes and writes every fragment that has become complete.
 // MP4ADTS_OK while more bytes are still wanted. MP4ADTS_NOT_FRAGMENTED means
@@ -53,9 +54,18 @@ mp4adts_stream_t *mp4adts_stream_begin(FILE *out);
 // file as .m4a instead, see mp4adts_convert(). Any other result is final.
 mp4adts_result_t mp4adts_stream_feed(mp4adts_stream_t *s, const uint8_t *data, size_t len);
 
-// How many ADTS frames have been written so far.
+// At a clean box boundary after at least one complete fragment.
+bool mp4adts_complete(const mp4adts_stream_t *s);
 
 // Frees the state. Does not touch `out`.
 void mp4adts_stream_end(mp4adts_stream_t *s);
+
+// Borrowed prefix through sidx; times relative to first presentation.
+#define MP4_PREFIX_MAX (128u * 1024)
+typedef struct {
+	size_t init_len;
+	uint64_t offset, discard, duration_ms;
+} mp4_point;
+bool mp4_locate(const uint8_t *prefix, size_t len, uint64_t total, uint32_t ms, uint32_t rate, mp4_point *out);
 
 #endif /* MP4ADTS_H */
