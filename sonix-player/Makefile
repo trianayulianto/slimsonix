@@ -442,7 +442,7 @@ clean:
 
 .PHONY: test
 TEST_CFLAGS = -O2 -g -Wall -Wextra -I.
-TEST_BINS = build_tests/test_direct_opus build_tests/test_direct_aac build_tests/test_decode_source build_tests/test_webm_time build_tests/test_mp4_time build_tests/test_stream_output build_tests/test_ytmdirect build_tests/test_ytmrange build_tests/test_streamring build_tests/test_seekpolicy build_tests/test_keymap build_tests/test_hookclicks \
+TEST_BINS = build_tests/test_range_http build_tests/test_direct_opus build_tests/test_direct_aac build_tests/test_decode_source build_tests/test_webm_time build_tests/test_mp4_time build_tests/test_stream_output build_tests/test_ytmdirect build_tests/test_ytmrange build_tests/test_streamring build_tests/test_seekpolicy build_tests/test_keymap build_tests/test_hookclicks \
 			build_tests/test_streamsync build_tests/test_streamcache_store \
 			build_tests/test_xmltext build_tests/test_streampage_queue \
 			build_tests/test_streampage_prefetch build_tests/test_tubesim \
@@ -458,6 +458,7 @@ test: $(TEST_BINS)
 	./build_tests/test_direct_opus
 	./build_tests/test_ytmdirect
 	./build_tests/test_ytmrange
+	./build_tests/test_range_http
 	./build_tests/test_streamring
 	./build_tests/test_seekpolicy
 	./build_tests/test_keymap
@@ -734,7 +735,7 @@ ifeq ($(YTM_DIRECT),1)
 build_tests/test_direct_audio: tests/test_direct_audio.c $(HOST_OBJS)
 	@mkdir -p build_tests
 	$(CC) $(HOST_CFLAGS) -c $< -o $@.o
-	$(HOST_LD) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main,--wrap=ytm_track_stream_op,--wrap=ytm_range
+	$(HOST_LD) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main,--wrap=ytm_track_stream_op,--wrap=ytm_range,--wrap=usleep,--wrap=getaddrinfo,--wrap=yd_seek
 endif
 
 ifeq ($(YTM_DIRECT),0)
@@ -743,3 +744,7 @@ build_tests/test_cached_audio: tests/test_cached_audio.c $(HOST_OBJS)
 	$(CC) $(HOST_CFLAGS) -c $< -o $@.o
 	$(HOST_LD) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main
 endif
+
+build_tests/test_range_http: tests/test_range_http.c src/system/streaming/ytmrange.c src/system/net/http.c src/system/net/http_dns.inc src/system/net/tls.c
+	@mkdir -p build_tests
+	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -o $@ $(filter %.c,$^) -ldl -lresolv

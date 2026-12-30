@@ -88,7 +88,7 @@ static bool prime(decode_source *s) {
 	s->rate = a->rate;
 	s->channels = a->channels;
 	s->duration_ms = point.duration_ms;
-	return true;
+	return yd_primed(a->worker);
 }
 
 static int read_pcm(void *ctx, short *out, int frames, bool wait) {

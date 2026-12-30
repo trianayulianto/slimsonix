@@ -111,7 +111,7 @@ static bool prime(decode_source *s) {
 	s->duration_ms = a->duration = (uint32_t)info->duration_secs * 1000;
 	s->channels = 2;
 	s->rate = 48000;
-	return start(a, len);
+	return start(a, len) && yd_primed(a->worker);
 }
 static int read_pcm(void *ctx, short *out, int frames, bool wait) {
 	direct_opus *a = ctx;

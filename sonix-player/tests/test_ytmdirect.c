@@ -16,6 +16,7 @@ int __wrap_clock_gettime(clockid_t id, struct timespec *t) {
 }
 bool ytm_track_stream_op(long track, ytm_stream_t *s, http_op_t *op) {
 	assert(track == 42 && op);
+	if (mode >= 5) jump = 17;
 	s->kind = YTM_STREAM_FILE;
 	strcpy(s->mime, "audio/opus");
 	s->content_length = 65540;
@@ -26,6 +27,7 @@ char *ytm_range(const char *url, const char *agent, long total, long at, size_t 
 	(void)agent;
 	assert(total == 65540 && timeout == 5);
 	int i = ++requests;
+	if (mode >= 5 && i <= 2) jump = i == 1 ? 18 : (mode == 6 ? 21 : 19);
 	if (mode == 0) {
 		assert(at == (i == 1 ? 0 : 65536));
 		if (i == 2)
@@ -58,10 +60,21 @@ char *ytm_range(const char *url, const char *agent, long total, long at, size_t 
 int main(void) {
 	char buf[65536];
 	uint64_t g;
-	for (mode = 0; mode <= 4; mode++) {
+	for (mode = 0; mode <= 7; mode++) {
 		jump = requests = held = 0;
 		ytmdirect *d = yd_open(42, &g);
 		assert(d);
+		if (mode >= 5) {
+			assert(yd_read(d, g, buf, sizeof buf, true) == 65536);
+			assert(yd_read(d, g, buf, sizeof buf, true) == (mode == 6 ? SR_ERROR : 4));
+			if (mode == 7) jump = 21; // slow decode
+			assert(yd_primed(d) == (mode == 5));
+			if (mode == 5) {
+				jump = 30;
+				g = yd_seek(d, 65536);
+				assert(yd_read(d, g, buf, sizeof buf, true) == 4);
+			}
+		}
 		if (mode == 0) {
 			assert(yd_read(d, g, buf, sizeof buf, true) == 65536);
 			assert(yd_read(d, g, buf, sizeof buf, true) == 4);
@@ -83,7 +96,7 @@ int main(void) {
 			assert(yd_read(d, second, buf, 1, true) == 1 && buf[0] == 3);
 			assert(yd_read(d, second, buf, 1, true) == SR_EOF);
 		}
-		if (mode >= 3) {
+		if (mode >= 3 && mode <= 4) {
 			while (!requests)
 				usleep(1000);
 			usleep(10000);
@@ -91,7 +104,7 @@ int main(void) {
 			assert(yd_read(d, g, buf, 1, true) == SR_CANCEL);
 		}
 		yd_close(d);
-		if (mode >= 3)
+		if (mode >= 3 && mode <= 4)
 			assert(requests == 1);
 	}
 }

@@ -1,7 +1,7 @@
 # Task 06 — PoC YTM Direct Streaming
 
 > **Status:** Done<br>
-> **Diselesaikan:** 30 Desember 2026 — sesi `vibrant-forge-70` (`./tmp/vibrant-forge-70`), task 18/18, review 0/0, runner `codex`, git user Triana Yulianto <triana.yulianto@tonjoo.com><br>
+> **Diselesaikan:** 30 Desember 2026 — sesi `vibrant-forge-70` (`./tmp/vibrant-forge-70`), task 18/18, review 5/5, runner `codex`, git user Triana Yulianto <triana.yulianto@tonjoo.com><br>
 > **Tanggal:** 30 Desember 2026<br>
 > **Prasyarat:** Playback YTM berbasis file, pemilihan AAC/Opus dan pengambilan rentang byte tersedia di kode.<br>
 > **Cakupan:** YouTube Music (YTM) pada simulator dan AP80, AAC dan Opus.

@@ -234,6 +234,7 @@ static void dns_follow_resolv_conf(void) {
 	}
 }
 
+#include "http_dns.inc"
 // A socket with both directions bounded by `timeout_secs`. The receive timeout
 // is what keeps a station that goes quiet from holding the radio thread: the
 // read comes back EAGAIN and the caller can give up.
@@ -259,7 +260,11 @@ static int connect_to(const char *host, int port, int timeout_secs, http_op_t *o
 	dns_follow_resolv_conf();
 
 	struct addrinfo *list = NULL;
-	if (getaddrinfo(host, service, &hints, &list) != 0 || !list) {
+	if (op && op->async_dns)
+		list = direct_lookup(host, service, hints, op);
+	else if (getaddrinfo(host, service, &hints, &list))
+		list = NULL;
+	if (!list) {
 		// Every failure path here records a host and a reason, so that broken
 		// DNS, a downed network and a dead server do not all reach the caller
 		// as the same generic "cannot reach X".
@@ -677,7 +682,7 @@ static bool source_read_exact(source_t *src, char *out, size_t len) {
 }
 
 // Reads one CRLF-terminated line (without the terminator) into `out`.
-static bool source_read_line(source_t *src, char *out, size_t out_size) {
+static bool source_read_line(source_t *src, char *out, size_t out_size, bool strict) {
 	size_t n = 0;
 	for (;;) {
 		char c;
@@ -685,12 +690,14 @@ static bool source_read_line(source_t *src, char *out, size_t out_size) {
 			return false;
 		}
 		if (c == '\n') {
+			if (strict && (!n || out[n - 1] != '\r')) return false;
 			while (n > 0 && (out[n - 1] == '\r')) {
 				n--;
 			}
 			out[n] = '\0';
 			return true;
 		}
+		if (strict && (!c || n + 1 >= out_size || (n && out[n - 1] == '\r'))) return false;
 		if (n + 1 < out_size) {
 			out[n++] = c;
 		}
@@ -703,11 +710,11 @@ static bool source_read_line(source_t *src, char *out, size_t out_size) {
 // The API's own answers are not chunked, but a proxy in front of one of the
 // mirrors may chunk a long reply -- and a long reply is exactly what a list of
 // stations is.
-static void read_chunked(source_t *src, body_t *b) {
+static bool read_chunked(source_t *src, body_t *b, bool strict) {
 	char line[64];
 	for (;;) {
-		if (!source_read_line(src, line, sizeof(line))) {
-			return;
+		if (!source_read_line(src, line, sizeof(line), strict)) {
+			return false;
 		}
 
 		// The length may carry chunk extensions after a ';'.
@@ -715,9 +722,20 @@ static void read_chunked(source_t *src, body_t *b) {
 		if (semi) {
 			*semi = '\0';
 		}
+		if (strict && (!*line || line[strspn(line, "0123456789abcdefABCDEF")]))
+			return false;
+		errno = 0;
 		long len = strtol(line, NULL, 16);
+		if (strict && errno == ERANGE) return false;
 		if (len <= 0) {
-			return; // the last chunk (trailers, if any, are of no interest)
+			if (!strict) return true;
+			// Even a zero chunk needs the empty line ending the trailer section.
+			char trailer[1024];
+			while (source_read_line(src, trailer, sizeof trailer, true)) {
+				if (!*trailer) return true;
+				if (!strchr(trailer, ':')) return false;
+			}
+			return false;
 		}
 
 		char buf[8192];
@@ -725,17 +743,17 @@ static void read_chunked(source_t *src, body_t *b) {
 		while (left > 0) {
 			size_t want = left > sizeof(buf) ? sizeof(buf) : left;
 			if (!source_read_exact(src, buf, want)) {
-				return;
+				return false;
 			}
 			if (!body_append(b, buf, want)) {
-				return;
+				return false;
 			}
 			left -= want;
 		}
 
 		char crlf[2];
-		if (!source_read_exact(src, crlf, 2)) {
-			return;
+		if (!source_read_exact(src, crlf, 2) || (strict && memcmp(crlf, "\r\n", 2))) {
+			return false;
 		}
 	}
 }
@@ -879,7 +897,8 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 
 	if (chunked) {
 		source_t src = {.conn = &conn, .lead = lead, .lead_len = (size_t)lead_len, .lead_pos = 0, .op = op};
-		read_chunked(&src, &body);
+		if (!read_chunked(&src, &body, req->content_range != NULL) && req->content_range)
+			body.truncated = true;
 	} else {
 		if (lead_len > 0 && !body_append(&body, lead, (size_t)lead_len)) {
 			conn_close_op(&conn, op);

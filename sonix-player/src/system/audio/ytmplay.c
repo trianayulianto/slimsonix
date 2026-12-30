@@ -23,12 +23,14 @@ void direct_cancel(void) {
 void direct_interrupt_seek(void) {
 	pthread_mutex_lock(&lock);
 	if (active && seeking)
-		yd_seek(active, 0);
+		yd_seek_interrupted(active, true);
 	pthread_mutex_unlock(&lock);
 }
 void direct_seeking(bool state) {
 	pthread_mutex_lock(&lock);
 	seeking = state;
+	if (state && active)
+		yd_seek_interrupted(active, false);
 	pthread_mutex_unlock(&lock);
 }
 static void detach(void) {

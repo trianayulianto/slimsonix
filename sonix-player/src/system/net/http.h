@@ -79,6 +79,7 @@ typedef struct {
 	volatile unsigned generation;     // bumped at each operation begin
 	volatile unsigned wake_generation; // the generation a cancel landed on
 	volatile int active_fd;           // published in-flight fd; -1 = none
+	bool async_dns; // Direct only: abandon lookup on cancel
 } http_op_t;
 
 // Lifecycle. Everything is inline and mutex-guarded on purpose: the slot must
@@ -92,6 +93,7 @@ static inline void http_op_init(http_op_t *op) {
 		return;
 	}
 	pthread_mutex_init(&op->mutex, NULL);
+	op->async_dns = false;
 	op->cancelled = 0;
 	op->generation = 0;
 	op->wake_generation = 0;

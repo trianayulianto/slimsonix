@@ -10,17 +10,55 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include "src/system/streaming/ytmdirect.h"
+static atomic_int scans;
+static atomic_bool between, resume_scan, rejected;
+uint64_t __real_yd_seek(ytmdirect *, long);
+uint64_t __wrap_yd_seek(ytmdirect *d, long at) {
+	if (++scans == 2 && !resume_scan) {
+		between = true;
+		while (!resume_scan) usleep(1000);
+		assert(!__real_yd_seek(d, at));
+		rejected = true;
+		return 0;
+	}
+	return __real_yd_seek(d, at);
+}
 static int fd;
+static atomic_bool intercept, paced;
+int __real_usleep(useconds_t);
+int __wrap_usleep(useconds_t delay) {
+	if (delay > 1000 && delay != 10000 && intercept) {
+		paced = true;
+		while (intercept) __real_usleep(1000);
+	}
+	return __real_usleep(delay);
+}
 static bool aac;
 static atomic_bool stall = true;
 static long length;
 static atomic_int held, cancelled, opened, chunks;
+#include <netdb.h>
+static atomic_int release_dns, returned;
+int __real_getaddrinfo(const char *, const char *, const struct addrinfo *, struct addrinfo **);
+int __wrap_getaddrinfo(const char *host, const char *port, const struct addrinfo *h, struct addrinfo **r) {
+	if (!strcmp(host, "held.invalid")) {
+		held = 1;
+		while (!release_dns) usleep(1000);
+		returned++;
+		return EAI_FAIL;
+	}
+	return __real_getaddrinfo(host, port, h, r);
+}
 bool __wrap_ytm_track_stream_op(long id, ytm_stream_t *s, http_op_t *op) {
 	opened = id;
 	if (id == 2) {
-		held = 1;
-		while (!http_op_cancelled(op))
-			usleep(1000);
+		http_req_t req = {.op = op};
+		char *body = NULL;
+		size_t size;
+		int status;
+		assert(!http_request("http://held.invalid/", &req, &body, &size, 10, 5, &status));
+		assert(http_op_cancelled(op));
 		cancelled++;
 		return false;
 	}
@@ -33,6 +71,7 @@ bool __wrap_ytm_track_stream_op(long id, ytm_stream_t *s, http_op_t *op) {
 char *__wrap_ytm_range(const char *url, const char *agent, long total, long at, size_t n, http_op_t *op,
 					   int timeout) {
 	assert(total == length);
+	if (between && !rejected) assert(at != 0);
 	chunks++;
 	while (at == 65536 && stall) {
 		if (http_op_cancelled(op))
@@ -107,17 +146,29 @@ int __wrap_main(int argc, char **argv) {
 	assert(progress() == pos);
 	audio_resume();
 	WAIT(progress() > pos + 0.05);
+	scans = 0;
+	resume_scan = aac;
 	audio_seek(50);
+	if (!aac) WAIT(between);
 	audio_seek(10);
+	resume_scan = true;
 	WAIT(progress() >= 10 && progress() < 11);
+	if (!aac) assert(rejected);
 	assert(opened == 1 && !held && !ytmcache_downloading_id());
 	assert(playlist_next(path, sizeof path) && !strcmp(path, two) && ytmpage_prepare_track(path));
+	intercept = true;
+	WAIT(paced);
 	audio_play(path);
+	intercept = false;
 	WAIT(held);
+	assert(progress() == 0);
 	assert(playlist_prev(path, sizeof path) && !strcmp(path, one) && ytmpage_prepare_track(path));
 	audio_play(path);
 	WAIT(cancelled == 1 && opened == 1 && progress() > 0.05);
-	assert(progress() < 1 && !audio_take_completion());
+	assert(progress() < 1 && !audio_take_completion() && !returned);
+	release_dns = 1;
+	WAIT(returned == 1);
+	release_dns = 0;
 	audio_seek(79.75);
 	WAIT(audio_take_completion());
 	assert(!audio_take_completion());
@@ -125,8 +176,12 @@ int __wrap_main(int argc, char **argv) {
 	held = 0;
 	audio_play(path);
 	WAIT(held);
+	assert(progress() == 0);
 	audio_stop();
 	WAIT(cancelled == 2);
+	assert(returned == 1);
+	release_dns = 1;
+	WAIT(returned == 2);
 	assert(!audio_take_completion());
 	close(fd);
 	rmdir(root);

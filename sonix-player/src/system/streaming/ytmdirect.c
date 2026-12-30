@@ -13,10 +13,10 @@ struct ytmdirect {
 	ytm_stream_t info;
 	long track, offset;
 	uint64_t gen;
-	bool ready, stop;
+	bool ready, stop, interrupted;
  bool resolved;
  void (*detach)(void);
-	int64_t deadline;
+	int64_t deadline, startup;
 };
 static int64_t now(void) {
 	struct timespec t;
@@ -32,10 +32,13 @@ static void *watch(void *arg) {
 	ytmdirect *d = arg;
 	pthread_mutex_lock(&d->lock);
 	while (!d->stop) {
-		if (!d->deadline)
+		int64_t limit = d->deadline;
+		if (limit && d->startup && d->startup < limit)
+			limit = d->startup;
+		if (!limit)
 			pthread_cond_wait(&d->change, &d->lock);
-		else if (now() < d->deadline)
-			until(d, d->deadline);
+		else if (now() < limit)
+			until(d, limit);
 		else {
 			http_op_cancel(&d->op);
 			d->deadline = 0;
@@ -49,20 +52,19 @@ static void arm(ytmdirect *d, int64_t deadline) {
 	d->deadline = deadline;
 	pthread_cond_broadcast(&d->change);
 }
-static bool active(ytmdirect *d, uint64_t g) { return !d->stop && d->gen == g; }
+static bool active(ytmdirect *d, uint64_t g) { return !d->stop && !d->interrupted && d->gen == g; }
 // Enter and leave holding lock. Seek may invalidate either unlocked section.
-static void pump(ytmdirect *d, uint64_t g, int64_t startup) {
+static void pump(ytmdirect *d, uint64_t g) {
 	long at = d->offset, total = d->info.content_length;
 	int retries = 0;
 	int64_t recovery = 0;
 	while (active(d, g) && at < total) {
 		size_t n = total - at > YTM_RANGE_MAX ? YTM_RANGE_MAX : (size_t)(total - at);
 		int64_t deadline = now() + 5000;
-		if (startup && startup < deadline)
-			deadline = startup;
+
 		if (recovery && recovery < deadline)
 			deadline = recovery;
-		if (now() >= deadline)
+		if (now() >= deadline || (d->startup && now() >= d->startup))
 			break;
 		arm(d, deadline);
 		pthread_mutex_unlock(&d->lock);
@@ -73,18 +75,18 @@ static void pump(ytmdirect *d, uint64_t g, int64_t startup) {
 			free(chunk);
 			return;
 		}
-		if (!chunk || now() >= deadline || http_op_cancelled(&d->op)) {
+		if ((d->startup && now() >= d->startup) || !chunk || now() >= deadline || http_op_cancelled(&d->op)) {
 			free(chunk);
 			int64_t failed = now();
 			if (!recovery)
 				recovery = failed + 10000;
-			if (retries++ >= 3 || failed >= recovery || (startup && failed >= startup))
+			if (retries++ >= 3 || failed >= recovery || (d->startup && failed >= d->startup))
 				break;
 			int64_t wake = failed + 250;
 			if (wake > recovery)
 				wake = recovery;
-			if (startup && wake > startup)
-				wake = startup;
+			if (d->startup && wake > d->startup)
+				wake = d->startup;
 			while (active(d, g) && now() < wake)
 				until(d, wake);
 			continue;
@@ -96,7 +98,7 @@ static void pump(ytmdirect *d, uint64_t g, int64_t startup) {
 		if (!written)
 			return;
 		at += (long)n;
-		startup = recovery = 0;
+		recovery = 0;
 		retries = 0;
 	}
 	if (active(d, g))
@@ -105,7 +107,7 @@ static void pump(ytmdirect *d, uint64_t g, int64_t startup) {
 static void *produce(void *arg) {
 	ytmdirect *d = arg;
 	pthread_mutex_lock(&d->lock);
-	int64_t start = now() + 20000;
+	int64_t start = d->startup = now() + 20000;
 	if (d->stop)
 		goto done;
 	arm(d, start);
@@ -124,10 +126,9 @@ static void *produce(void *arg) {
 	d->ready = true;
 	while (!d->stop) {
 		uint64_t g = d->gen;
-		pump(d, g, start);
-		while (active(d, g))
+		pump(d, g);
+		while (!d->stop && d->gen == g)
 			pthread_cond_wait(&d->change, &d->lock);
-		start = now() + 20000;
 	}
 done:
 	pthread_mutex_unlock(&d->lock);
@@ -143,7 +144,7 @@ int yd_read(ytmdirect *d, uint64_t gen, void *buf, size_t len, bool wait) { retu
 uint64_t yd_seek(ytmdirect *d, long at) {
 	pthread_mutex_lock(&d->lock);
 	uint64_t g = 0;
-	if (!d->stop && d->ready && at >= 0 && at < d->info.content_length) {
+	if (!d->stop && !d->interrupted && d->ready && at >= 0 && at < d->info.content_length) {
 		http_op_cancel(&d->op);
 		d->deadline = 0;
 		d->offset = at;
@@ -196,6 +197,7 @@ ytmdirect *yd_open(long track, uint64_t *generation) {
 	if (rc)
 		goto mutex;
 	http_op_init(&d->op);
+	d->op.async_dns = true;
 	if (!pthread_create(&d->timer, NULL, watch, d)) {
 		if (!pthread_create(&d->producer, NULL, produce, d))
 			return d;
@@ -217,4 +219,29 @@ const ytm_stream_t *yd_wait_info(ytmdirect *d,void (*detach)(void)){
  while(!d->resolved && !d->stop)pthread_cond_wait(&d->change,&d->lock);
  pthread_mutex_unlock(&d->lock);
  return yd_info(d);
+}
+
+bool yd_primed(ytmdirect *d) {
+	pthread_mutex_lock(&d->lock);
+	bool ok = d->ready && !d->stop && now() < d->startup;
+	if (ok) {
+		d->startup = 0;
+		pthread_cond_broadcast(&d->change);
+	}
+	pthread_mutex_unlock(&d->lock);
+	return ok;
+}
+
+// Only the serial playback thread can begin the next seek. Until then
+// reject every cluster scan/restart, not just reads of the old generation.
+void yd_seek_interrupted(ytmdirect *d, bool interrupted) {
+	pthread_mutex_lock(&d->lock);
+	d->interrupted = interrupted;
+	if (interrupted) {
+		http_op_cancel(&d->op);
+		d->deadline = 0;
+		sr_end(d->ring, d->gen, SR_CANCEL);
+		pthread_cond_broadcast(&d->change);
+	}
+	pthread_mutex_unlock(&d->lock);
 }

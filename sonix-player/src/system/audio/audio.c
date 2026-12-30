@@ -613,7 +613,7 @@ static double opening_position(void) {
 // being written when it arrived belongs to the old position. Caller holds
 // audio_mutex.
 static void report_position(double seconds) {
-	if (!seek_request) {
+	if (!seek_request && !play_request && audio_command != AUDIO_CMD_STOP && !stop_thread) {
 		progress_current_secs = seconds;
 	}
 }
@@ -3994,8 +3994,10 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 						}
 						bytes_played = (int64_t)(resume_frame * frame_bytes);
 						pthread_mutex_lock(&audio_mutex);
-						progress_floor_secs = progress_current_secs; // the bar stays put
-						progress_current_secs = (double)bytes_played / bytes_per_sec;
+						if (!seek_request && !play_request && audio_command != AUDIO_CMD_STOP && !stop_thread) {
+							progress_floor_secs = progress_current_secs; // the bar stays put
+							progress_current_secs = (double)bytes_played / bytes_per_sec;
+						}
 						pthread_mutex_unlock(&audio_mutex);
 					}
 				}
