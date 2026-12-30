@@ -203,6 +203,7 @@ bool ytm_more_pages(void);
 // says which entry to start from, as for searches.
 int ytm_album_tracks(const char *album_id, int offset, ytm_track_t *out, int max);
 int ytm_artist_albums(long artist_id, int offset, ytm_album_t *out, int max);
+int ytm_artist_tracks(long artist_id, int offset, ytm_track_t *out, int max);
 int ytm_playlist_tracks(const char *playlist_id, int offset, ytm_track_t *out, int max);
 
 int ytm_favorite_tracks(int offset, ytm_track_t *out, int max);

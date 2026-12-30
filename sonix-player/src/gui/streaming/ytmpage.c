@@ -66,9 +66,9 @@
 // entry is static memory on a device with 64 MB in total.
 #define YTM_MAX_HELD (4 * YTM_PAGE_LIMIT)
 
-// A mix is one answer of at most fifty songs, the tapped one included. No
-// second page and no refill: what arrives is the queue.
-#define YTM_MIX_MAX 50
+// A mix is one answer, the tapped one included. No second page and no
+// refill: what arrives is the queue, up to this many songs.
+#define YTM_MIX_MAX 100
 
 
 static lv_obj_t *login_screen;
@@ -95,6 +95,7 @@ typedef enum {
 	JOB_SEARCH_PLAYLISTS,
 	JOB_ALBUM_TRACKS,
 	JOB_ARTIST_ALBUMS,
+	JOB_ARTIST_TRACKS,
 	JOB_PLAYLIST_TRACKS,
 	JOB_FAV_TRACKS,
 	JOB_FAV_ALBUMS,
@@ -235,6 +236,7 @@ static row_menu_t row_menu_kind(job_kind_t kind, int index) {
 	switch (kind) {
 	case JOB_SEARCH_TRACKS:
 	case JOB_ALBUM_TRACKS:
+	case JOB_ARTIST_TRACKS:
 	case JOB_PLAYLIST_TRACKS:
 	case JOB_FAV_TRACKS:
 		return ROW_MENU_TRACK;
@@ -487,6 +489,7 @@ static void list_scrolled_cb(lv_event_t *e) {
 // Rows that are not results: the shortcuts at the top of the song results.
 #define ROW_SHORTCUT_ALBUMS (-1)
 #define ROW_SHORTCUT_ARTISTS (-2)
+#define ROW_SHORTCUT_ARTIST_ALBUMS (-3)
 
 static lv_obj_t *make_row(const char *name, const char *detail, const char *cover_url, bool dimmed, int index) {
 	return streampage_make_row(&art, list_container, name, detail, cover_url, dimmed, index,
@@ -503,7 +506,8 @@ static void fill_list(int from) {
 	}
 	list_kind = result_kind;
 	if (!from && (list_kind == JOB_SEARCH_TRACKS || list_kind == JOB_ALBUM_TRACKS ||
-				  list_kind == JOB_PLAYLIST_TRACKS || list_kind == JOB_FAV_TRACKS)) {
+				  list_kind == JOB_ARTIST_TRACKS || list_kind == JOB_PLAYLIST_TRACKS ||
+				  list_kind == JOB_FAV_TRACKS)) {
 		ytmsync_favorites_refresh(player_ytm_favorites_changed);
 	}
 
@@ -522,6 +526,13 @@ static void fill_list(int from) {
 		make_row(tr("albums"), quoted, NULL, false, ROW_SHORTCUT_ALBUMS);
 		make_row(tr("artists"), quoted, NULL, false, ROW_SHORTCUT_ARTISTS);
 	}
+	// An artist opens on its songs; the albums are one tap away, as with the
+	// search shortcuts above.
+	if (from == 0 && result_kind == JOB_ARTIST_TRACKS) {
+		list_lead = 1;
+		streampage_art_set_lead(&art, 1);
+		make_row(tr("albums"), result_title, NULL, false, ROW_SHORTCUT_ARTIST_ALBUMS);
+	}
 
 	for (int i = from; i < result_count; i++) {
 		char detail[400];
@@ -529,6 +540,7 @@ static void fill_list(int from) {
 		switch (result_kind) {
 		case JOB_SEARCH_TRACKS:
 		case JOB_ALBUM_TRACKS:
+		case JOB_ARTIST_TRACKS:
 		case JOB_PLAYLIST_TRACKS:
 		case JOB_FAV_TRACKS: {
 			const ytm_track_t *t = &result_tracks[i];
@@ -1545,6 +1557,10 @@ static void *worker_main(void *arg) {
 			n = ytm_artist_albums(job.id, off, result_albums + off, want);
 			snprintf(result_title, sizeof(result_title), "%.150s", job.text);
 			break;
+		case JOB_ARTIST_TRACKS:
+			n = ytm_artist_tracks(job.id, off, result_tracks + off, want);
+			snprintf(result_title, sizeof(result_title), "%.150s", job.text);
+			break;
 		case JOB_PLAYLIST_TRACKS:
 			// The only list requested by text rather than by number: YouTube Music
 			// playlists are named by UUID.
@@ -1873,6 +1889,13 @@ static void row_clicked_cb(lv_event_t *e) {
 		run(&job, "searching");
 		return;
 	}
+	if (index == ROW_SHORTCUT_ARTIST_ALBUMS && list_kind == JOB_ARTIST_TRACKS) {
+		job.kind = JOB_ARTIST_ALBUMS;
+		job.id = current_list_job.id;
+		snprintf(job.text, sizeof(job.text), "%s", lv_label_get_text(list_title));
+		run(&job, "loading");
+		return;
+	}
 	if (index < 0 || index >= result_count) {
 		return;
 	}
@@ -1880,6 +1903,7 @@ static void row_clicked_cb(lv_event_t *e) {
 	switch (list_kind) {
 	case JOB_SEARCH_TRACKS:
 	case JOB_ALBUM_TRACKS:
+	case JOB_ARTIST_TRACKS:
 	case JOB_PLAYLIST_TRACKS:
 	case JOB_FAV_TRACKS:
 		job.kind = JOB_PLAY;
@@ -1898,7 +1922,7 @@ static void row_clicked_cb(lv_event_t *e) {
 		return;
 
 	case JOB_SEARCH_ARTISTS:
-		job.kind = JOB_ARTIST_ALBUMS;
+		job.kind = JOB_ARTIST_TRACKS;
 		job.id = result_artists[index].id;
 		snprintf(job.text, sizeof(job.text), "%s", result_artists[index].name);
 		run(&job, "loading");
@@ -2495,6 +2519,13 @@ static void home_loaded_cb(lv_event_t *e) {
 	// depends on can have changed while elsewhere: the network, the keys, and
 	// -- more so than on Qobuz -- the login, because a YouTube Music token lasts a
 	// week and the automatic refresh may have failed.
+	// Same for the account state: favourites and playlists changed on a phone
+	// or browser should not stay stale until the player is opened. Both
+	// refreshes are async and no-ops when signed out.
+	if (ytm_logged_in()) {
+		ytmsync_favorites_refresh(NULL);
+		ytmsync_playlists_refresh(NULL);
+	}
 	rebuild_home();
 }
 

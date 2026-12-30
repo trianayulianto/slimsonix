@@ -1432,6 +1432,34 @@ int ytm_artist_albums(long artist_id, int offset, ytm_album_t *out, int max) {
 	return sink.count;
 }
 
+// The songs section of the same artist page: the rows are list items, not
+// cards, so they parse like an album's tracks. One answer, as with albums.
+int ytm_artist_tracks(long artist_id, int offset, ytm_track_t *out, int max) {
+	clear_error();
+	if (offset > 0) {
+		return 0; // the artist page is one answer
+	}
+	char channel[YTM_ID_MAX];
+	if (!ytm_key_for(artist_id, channel, sizeof(channel))) {
+		set_error("%s", tr("ytm_cannot_reach_ytm"));
+		return -1;
+	}
+	char *text;
+	json_doc_t doc;
+	bool no_more;
+	if (!browse_call(channel, 0, &text, &doc, &no_more)) {
+		return -1;
+	}
+	track_sink_t sink = {.out = out, .max = max};
+	for_each_renderer(&doc, "musicResponsiveListItemRenderer", track_from_item, &sink);
+	for (int i = 0; i < sink.count; i++) {
+		out[i].track_number = offset + i + 1;
+	}
+	json_free(&doc);
+	free(text);
+	return sink.count;
+}
+
 static int tracks_of_browse(const char *browse_id, int offset, ytm_track_t *out, int max) {
 	char *text;
 	json_doc_t doc;
