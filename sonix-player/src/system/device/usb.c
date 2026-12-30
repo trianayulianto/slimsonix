@@ -1,5 +1,4 @@
 #include "usb.h"
-#include "usb_pin.h"
 
 #include "src/system/device/adb.h"
 #include "src/system/device/power.h"
@@ -8,6 +7,7 @@
 
 #include <dirent.h>
 #include <errno.h>
+#include <sys/stat.h>
 #include <limits.h>
 #include <pthread.h>
 #include <stdbool.h>
@@ -17,6 +17,7 @@
 #include <strings.h>
 #include <unistd.h>
 
+#include "src/system/streaming/radio.h"
 #include "src/system/library/audiobookdb.h"
 #include "src/system/library/playcount.h"
 #include "src/system/library/library.h"
@@ -137,8 +138,31 @@ static void popup_connected_cb(void *unused) {
 enum { SHARE_NONE, SHARE_ASKED, SHARE_YES, SHARE_NO };
 static volatile int share_answer = SHARE_NONE;
 
+// How the card can be handed over; settled once, by usb_start_locked().
+//
+// Installed in the firmware, the player unmounts the card and carries on.
+// Started from the card it cannot: its own program file keeps the card mounted
+// for as long as it runs. The start script does the sharing then, with the
+// player gone, and starts it again when the card is back. A start script that
+// does not know how leaves the card where it is.
+static enum { CARD_UNMOUNT, CARD_VIA_LAUNCHER, CARD_STAYS } card_handover;
+
+// Exit code that asks the start script to share the card, the file that tells
+// it which device, and the variables they talk through (ap80/sdcard/sonix.sh).
+#define LAUNCHER_SHARE_EXIT 75
+#define LAUNCHER_SHARE_FILE "/tmp/sonix-usb-share"
+#define LAUNCHER_CAN_SHARE "SONIX_CAN_SHARE"
+#define LAUNCHER_SHARE_RESULT "SONIX_SHARE_RESULT"
+
 static void share_yes_cb(void *unused) {
 	(void)unused;
+	if (card_handover == CARD_VIA_LAUNCHER) {
+		// The last picture this process draws; it stays on the panel while the
+		// card is with the computer.
+		device_state_remember_flush();
+		browser_state_flush();
+		confirm_wait("usb_storage_shared", "usb_share_wait");
+	}
 	share_answer = SHARE_YES;
 }
 
@@ -687,6 +711,29 @@ static void storage_reattach_card(void) {
 
 static void storage_restore(void);
 
+// Leaves the card to the start script: everything on it is closed, and the
+// process ends so that nothing holds it any more. Does not return, unless the
+// request could not be written down.
+static bool storage_hand_to_launcher(void) {
+	FILE *f = fopen(LAUNCHER_SHARE_FILE, "w");
+	bool ok = f && fprintf(f, "%s\n", sd_device) > 0;
+	if (f && fclose(f) != 0) {
+		ok = false;
+	}
+	if (!ok) {
+		fprintf(stderr, "usb: could not write %s: %s\n", LAUNCHER_SHARE_FILE, strerror(errno));
+		unlink(LAUNCHER_SHARE_FILE);
+		return false;
+	}
+	radio_store_close();
+	fprintf(stderr, "usb: leaving the card to the start script; the player starts again afterwards\n");
+	sleep(1); // the picture reaches the panel
+	logging_flush();
+	logging_sync();
+	sync();
+	_exit(LAUNCHER_SHARE_EXIT);
+}
+
 // Hands the card to the host. Ordering is what the stock player does: stop
 // touching the filesystem, unmount, then export the raw device.
 static void storage_export(void) {
@@ -694,9 +741,11 @@ static void storage_export(void) {
 		// The card is being checked and is read-only for it: handing it to a
 		// computer now would put a second writer on a card mid-check.
 		fprintf(stderr, "usb: the card is being checked; not exported\n");
+		gui_post(share_close_cb, NULL);
 		return;
 	}
 	if (dac_owns_usb || card_mount_state() != MOUNT_UP) {
+		gui_post(share_close_cb, NULL);
 		return;
 	}
 	fprintf(stderr, "usb: host attached, exporting %s\n", sd_device);
@@ -726,21 +775,22 @@ static void storage_export(void) {
 	playcount_flush(); // listening time not yet written to the statistics
 	library_close();
 	audiobookdb_close();
+	btlog_card_release();
 
-	// The executable itself lives on this card. Keep the log on it through
-	// the memory check so a refused export leaves a diagnosis.
-	if (!usb_pin_card(sd_mount)) {
-		fprintf(stderr, "usb: the program could not be kept in memory; the card stays with the player\n");
-		storage_reattach_card();
-		storage_active = false;
+	if (card_handover == CARD_VIA_LAUNCHER) {
+		if (!storage_hand_to_launcher()) {
+			storage_reattach_card();
+			storage_active = false;
+			gui_post(share_close_cb, NULL);
+		}
 		return;
 	}
 	logging_suspend_for_usb();
-	btlog_card_release();
 
-	if (sysserver_available()) {
-		sysserver_umount(sd_mount);
-	} else {
+	// Not through sys_server: when the card is busy it detaches it lazily and
+	// answers OK, and the card then looks unmounted while files on it are
+	// still in use.
+	{
 		char cmd[512];
 		snprintf(cmd, sizeof(cmd), "umount %s", sd_mount);
 		int urc = system(cmd);
@@ -886,7 +936,6 @@ static void storage_restore(void) {
 	bool mounted = card_mount_state() == MOUNT_UP;
 	fprintf(stderr, "usb: card remounted on %s: %s\n", sd_mount, mounted ? "yes" : "NO");
 
-	usb_unpin_card();
 	if (!mounted) {
 		// Let the card supervisor retry. Never create the databases on the
 		// bare directory underneath the card.
@@ -1001,7 +1050,7 @@ static void *usb_thread(void *arg) {
 		bool vbus = vbus_present() || udc_configured();
 
 		if (!vbus) {
-			if (share_answer == SHARE_ASKED) {
+			if (share_answer == SHARE_ASKED || share_answer == SHARE_YES) {
 				gui_post(share_close_cb, NULL);
 			}
 			share_answer = SHARE_NONE;
@@ -1101,6 +1150,10 @@ static void *usb_thread(void *arg) {
 			continue;
 		}
 
+		if (card_handover == CARD_STAYS) {
+			continue; // said once, at the start
+		}
+
 		// A computer is there: ask once per plug-in, share only on a yes.
 		if (share_answer == SHARE_NONE) {
 			share_answer = SHARE_ASKED;
@@ -1115,7 +1168,7 @@ static void *usb_thread(void *arg) {
 
 		locked_export();
 		exported = storage_active;
-		// A failed pin or unmount must not stop playback and reopen the
+		// A failed handover must not stop playback and reopen the
 		// databases every second. Try again on the next cable or owner.
 		await_unplug = !exported;
 	}
@@ -1137,6 +1190,38 @@ void usb_start(const char *device, const char *mount_point) {
 		usb_start_locked(device, mount_point);
 	}
 	pthread_mutex_unlock(&start_lock);
+}
+
+// True when this program's own file is on the card.
+static bool runs_from_card(void) {
+	struct stat exe, card;
+	return stat("/proc/self/exe", &exe) == 0 && stat(sd_mount, &card) == 0 && exe.st_dev == card.st_dev;
+}
+
+// A player that ended while the card was with a computer leaves the medium in
+// the gadget, and the gadget outlives it: the computer would go on writing to
+// a card that is mounted here again. Off the controller first, because a host
+// may have locked the medium in.
+static void drop_stale_medium(void) {
+	static const char *const LUN = STORAGE_GADGET "/functions/mass_storage.0/lun.0/file";
+	char *content = read_file_content(LUN);
+	if (!content) {
+		return;
+	}
+	content[strcspn(content, "\r\n")] = '\0';
+	bool left_in = content[0] != '\0';
+	free(content);
+	if (!left_in) {
+		return;
+	}
+	gadget_unbind();
+	FILE *f = fopen(LUN, "w");
+	bool ok = f && fputs("\n", f) >= 0;
+	if (f && fclose(f) != 0) {
+		ok = false;
+	}
+	fprintf(stderr, "usb: the card was still offered to the computer from before; %s\n",
+			ok ? "taken back" : "COULD NOT take it back");
 }
 
 static void usb_start_locked(const char *device, const char *mount_point) {
@@ -1169,6 +1254,25 @@ static void usb_start_locked(const char *device, const char *mount_point) {
 
 	snprintf(sd_device, sizeof(sd_device), "%s", device);
 	snprintf(sd_mount, sizeof(sd_mount), "%s", mount_point);
+
+	drop_stale_medium();
+
+	if (runs_from_card()) {
+		card_handover = getenv(LAUNCHER_CAN_SHARE) ? CARD_VIA_LAUNCHER : CARD_STAYS;
+		fprintf(stderr, "usb: the player runs from the card; %s\n",
+				card_handover == CARD_VIA_LAUNCHER ? "the start script shares it"
+												   : "the start script cannot share it, so it is not offered");
+	}
+	// Back from sharing with the cable still in: the question was answered,
+	// and is asked again at the next plug-in.
+	const char *result = getenv(LAUNCHER_SHARE_RESULT);
+	if (result && result[0]) {
+		fprintf(stderr, "usb: back from sharing the card: %s\n", result);
+		share_answer = SHARE_NO;
+		if (strcmp(result, "failed") == 0) {
+			gui_notify_popup("usb_share_failed");
+		}
+	}
 
 	// The empty-medium gadget goes up right away, unless ADB owns the
 	// controller -- then its gadget provides the enumeration signal instead.

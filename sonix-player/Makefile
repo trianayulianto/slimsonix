@@ -376,7 +376,7 @@ TEST_BINS = build_tests/test_ytmmode build_tests/test_range_http build_tests/tes
 			build_tests/test_xmltext build_tests/test_streampage_queue \
 			build_tests/test_streampage_prefetch build_tests/test_tubesim \
 			build_tests/test_dacfilter build_tests/test_ytm_auth build_tests/test_ytm_album build_tests/test_ytm_playlist \
-			build_tests/test_ytmcache_file build_tests/test_usb_pin build_tests/test_zipread \
+			build_tests/test_ytmcache_file build_tests/test_zipread \
 			build_tests/test_queuerestore build_tests/test_libraryfolders
 
 test: $(TEST_BINS)
@@ -405,7 +405,6 @@ test: $(TEST_BINS)
 	./build_tests/test_ytm_album
 	./build_tests/test_ytm_playlist
 	./build_tests/test_ytmcache_file
-	./build_tests/test_usb_pin
 	./build_tests/test_zipread
 	./build_tests/test_queuerestore
 	./build_tests/test_libraryfolders
@@ -429,10 +428,6 @@ build_tests/test_dacfilter: tests/test_dacfilter.c src/system/audio/dacfilter.c 
 							src/system/audio/dacfilter.h
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
-
-build_tests/test_usb_pin: tests/test_usb_pin.c src/system/device/usb_pin.c src/system/device/usb_pin.h
-	@mkdir -p build_tests
-	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^) -Wl,--wrap=fopen,--wrap=mlock,--wrap=munlock,--wrap=mincore
 
 build_tests/test_queuerestore: tests/test_queuerestore.c src/system/playback/queuerestore.c \
 							   src/system/playback/queuerestore.h
