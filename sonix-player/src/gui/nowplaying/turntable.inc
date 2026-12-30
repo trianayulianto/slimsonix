@@ -553,7 +553,7 @@ static void ntp_seek_cb(lv_event_t *e) {
 		ntp_set_text(ntp_elapsed, text);
 	} else if (code == LV_EVENT_RELEASED) {
 		ntp_seeking = false;
-		device_state_seek(view_seconds(value));
+		commit_slider_seek(value);
 	} else if (code == LV_EVENT_PRESS_LOST) {
 		ntp_seeking = false;
 	}
@@ -1297,6 +1297,6 @@ static void ntp_ensure(void) {
 	device_state_t state;
 	device_state_get(&state);
 	ntp_status(state.status);
-	ntp_time(state.progress_current_secs - view_start, view_length);
+	ntp_time(display_progress(&state) - view_start, view_length);
 	ntp_chevron(sheet_open);
 }

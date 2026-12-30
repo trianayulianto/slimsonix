@@ -199,6 +199,10 @@ static double progress_anchor_secs;
 static uint32_t progress_anchor_tick;
 static bool progress_running;
 
+static double display_progress(const device_state_t *state) {
+	return state->seek_preview_secs >= 0 ? state->seek_preview_secs : state->progress_current_secs;
+}
+
 // The smoothing runs only while there is a bar moving on a sheet that can be
 // seen: sixteen wake-ups a second for a panel that is closed or dark are pure
 // drain. Asked again by every poll, which is how it comes back after a wake,
@@ -4634,7 +4638,7 @@ static void refresh_now_playing(void) {
 	// decoder is opening. Don't flash 0:00 until the next progress poll.
 	current_total_length = ytmcache_owns(state.current_file) ? state.progress_total_secs : 0;
 	if (current_total_length > 0) {
-		progress_anchor_secs = state.seek_preview_secs >= 0 ? state.seek_preview_secs : state.progress_current_secs;
+		progress_anchor_secs = display_progress(&state);
 		progress_anchor_tick = lv_tick_get();
 		if (state.seek_preview_secs >= 0) progress_running = false;
 		set_progress_label(progress_anchor_secs, current_total_length);
@@ -5360,7 +5364,7 @@ static void update_progress(void) {
 	// poll puts the interpolation back on the playback thread's own figure.
 	// Park the knob at the user's target until the decoder confirms it.
 	bool pending = state.seek_preview_secs >= 0;
-	progress_anchor_secs = pending ? state.seek_preview_secs : state.progress_current_secs;
+	progress_anchor_secs = display_progress(&state);
 	progress_anchor_tick = lv_tick_get();
 	progress_running = !pending && state.status == AUDIO_STATUS_PLAYING && state.progress_total_secs > 0;
 	smooth_timer_sync();
@@ -5958,6 +5962,19 @@ static void repeat_btn_event_cb(lv_event_t *e) {
 	update_repeat_button();
 }
 
+static void commit_slider_seek(int value) {
+	double seconds = view_seconds(value);
+#if YTM_DIRECT
+	// A smooth tick can run after release but before the poll sees the seek.
+	if (ytmcache_owns(cover_shown_path)) {
+		progress_running = false;
+		progress_anchor_secs = seconds;
+		progress_anchor_tick = lv_tick_get();
+	}
+#endif
+	device_state_seek(seconds);
+}
+
 static void progress_slider_event_cb(lv_event_t *e) {
 	lv_event_code_t code = lv_event_get_code(e);
 
@@ -5969,14 +5986,7 @@ static void progress_slider_event_cb(lv_event_t *e) {
 	}
 
 	if (code == LV_EVENT_RELEASED) {
-		lv_timer_resume(progress_slider_timer);
-
-		int value = lv_slider_get_value(progress_slider);
-
-		double seconds = view_seconds(value);
-
-		device_state_seek(seconds);
-
+		commit_slider_seek(lv_slider_get_value(progress_slider));
 		lv_timer_resume(progress_slider_timer);
 	}
 

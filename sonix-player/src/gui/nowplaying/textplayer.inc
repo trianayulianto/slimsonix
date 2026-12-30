@@ -1097,7 +1097,7 @@ static void tnp_seek_cb(lv_event_t *e) {
 		lv_label_set_text(tnp_parts[TP_ELAPSED].obj, text);
 	} else if (code == LV_EVENT_RELEASED) {
 		tnp_seeking = false;
-		device_state_seek(view_seconds(value));
+		commit_slider_seek(value);
 	} else if (code == LV_EVENT_PRESS_LOST) {
 		tnp_seeking = false;
 	}
@@ -1794,6 +1794,6 @@ static void tnp_ensure(void) {
 	device_state_t state;
 	device_state_get(&state);
 	tnp_status(state.status);
-	tnp_time(state.progress_current_secs - view_start, view_length);
+	tnp_time(display_progress(&state) - view_start, view_length);
 	tnp_chevron(sheet_open);
 }
