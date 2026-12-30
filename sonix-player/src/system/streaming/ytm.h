@@ -274,6 +274,14 @@ typedef struct {
 // The caller allocates it, and it must not go on the stack of a small thread.
 bool ytm_track_stream(long track_id, ytm_stream_t *out);
 bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op);
+// As ytm_track_stream_op, but the configured client order starts after
+// `after_client` (wrapping around): a re-mint that repeats the client whose
+// URL just ran out draws the same capped URL again, so a renewal escalates
+// to the next client instead of asking the same one twice.
+bool ytm_track_stream_op_from(long id, ytm_stream_t *out, http_op_t *op, const char *after_client);
+// The client that produced the last successful resolution on this thread,
+// or NULL when none has. For the renewal rotation above.
+const char *ytm_last_stream_client(void);
 
 // The URL of a DASH segment: `media_template` with $Number$ substituted. False
 // when it does not fit.

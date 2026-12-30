@@ -26,6 +26,11 @@ bool ytm_track_stream_op(long track, ytm_stream_t *s, http_op_t *op) {
 	s->content_length = 65540;
 	return true;
 }
+bool ytm_track_stream_op_from(long track, ytm_stream_t *s, http_op_t *op, const char *after_client) {
+	(void)after_client; // the fake draws the same URL whatever client it is asked from
+	return ytm_track_stream_op(track, s, op);
+}
+const char *ytm_last_stream_client(void) { return "visionos"; }
 char *ytm_range(const char *url, const char *agent, long total, long at, size_t n, http_op_t *op, int timeout) {
 	(void)url;
 	(void)agent;

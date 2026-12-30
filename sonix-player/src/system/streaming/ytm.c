@@ -1792,21 +1792,47 @@ static bool try_player(const player_client_t *c, const char *video_id, ytm_strea
 	return found;
 }
 
-bool ytm_track_stream(long track_id, ytm_stream_t *out) {
+// The client that produced the last successful resolution on this thread.
+static __thread const char *last_stream_client;
+
+const char *ytm_last_stream_client(void) { return last_stream_client; }
+
+static bool ytm_track_stream_after(long track_id, ytm_stream_t *out, const char *after_client) {
 	clear_error();
 	memset(out, 0, sizeof(*out));
+	last_stream_client = NULL;
 	char video_id[YTM_ID_MAX];
 	if (!ytm_key_for(track_id, video_id, sizeof(video_id))) {
 		set_error("%s", tr("ytm_track_without_id"));
 		return false;
 	}
 
-	char reason[200] = "";
-	// The configured order: names separated by commas.
+	// The configured order: names separated by commas. With `after_client`
+	// the order rotates to start just past it, so a renewal that repeats the
+	// client whose URL just ran out draws the same capped URL again: the
+	// next client gets the first attempt instead.
+	char names[8][32];
+	int count = 0;
 	char list[128];
 	snprintf(list, sizeof(list), "%s", player_clients);
 	char *save = NULL;
-	for (char *name = strtok_r(list, ", ", &save); name; name = strtok_r(NULL, ", ", &save)) {
+	for (char *name = strtok_r(list, ", ", &save); name && count < 8; name = strtok_r(NULL, ", ", &save)) {
+		snprintf(names[count], sizeof(names[count]), "%.31s", name);
+		count++;
+	}
+	int start = 0;
+	if (after_client) {
+		for (int i = 0; i < count; i++) {
+			if (!strcmp(names[i], after_client)) {
+				start = (i + 1) % count;
+				break;
+			}
+		}
+	}
+
+	char reason[200] = "";
+	for (int pass = 0; pass < count; pass++) {
+		const char *name = names[(start + pass) % count];
 		for (size_t i = 0; i < sizeof(PLAYER_CLIENTS) / sizeof(PLAYER_CLIENTS[0]); i++) {
 			if (strcmp(PLAYER_CLIENTS[i].name, name) != 0) {
 				continue;
@@ -1822,6 +1848,7 @@ bool ytm_track_stream(long track_id, ytm_stream_t *out) {
 				}
 				if (try_player(&PLAYER_CLIENTS[i], video_id, out, reason, sizeof(reason))) {
 					printf("ytmusic: %s via %s, %ld bytes\n", video_id, name, out->content_length);
+					last_stream_client = PLAYER_CLIENTS[i].name;
 					return true;
 				}
 				if (!resolver_op) printf("ytmusic: %s refused by %s: %s\n", video_id, name, reason);
@@ -1835,6 +1862,10 @@ bool ytm_track_stream(long track_id, ytm_stream_t *out) {
 	}
 	set_error("%s", reason[0] ? reason : tr("ytm_no_track_address"));
 	return false;
+}
+
+bool ytm_track_stream(long track_id, ytm_stream_t *out) {
+	return ytm_track_stream_after(track_id, out, NULL);
 }
 
 bool ytm_dash_segment_url(const ytm_stream_t *stream, int number, char *out, size_t size) {
@@ -2166,7 +2197,14 @@ char *ytm_lyrics(const char *video_id, char *source, size_t source_size) {
 
 bool ytm_track_stream_op(long id, ytm_stream_t *out, http_op_t *op) {
 	resolver_op = op;
-	bool ok = ytm_track_stream(id, out);
+	bool ok = ytm_track_stream_after(id, out, NULL);
+	resolver_op = NULL;
+	return ok;
+}
+
+bool ytm_track_stream_op_from(long id, ytm_stream_t *out, http_op_t *op, const char *after_client) {
+	resolver_op = op;
+	bool ok = ytm_track_stream_after(id, out, after_client);
 	resolver_op = NULL;
 	return ok;
 }

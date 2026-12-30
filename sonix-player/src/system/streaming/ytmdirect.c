@@ -14,6 +14,7 @@ struct ytmdirect {
 	ytm_stream_t info;
 	ytm_stream_t *renewed; // Producer only; yd_info stays immutable.
 	long track, offset;
+	char client[32]; // the client that minted the current source; renewals rotate past it
 	uint64_t gen;
 	bool ready, stop, interrupted;
  bool resolved;
@@ -72,7 +73,10 @@ static void pump(ytmdirect *d, uint64_t g) {
 		pthread_mutex_unlock(&d->lock);
 		// A signed URL can be limited to a prefix of the file (403 past ~1 MB),
 		// so a re-mint is a new draw, not a guarantee: allow up to three per
-		// stall episode, like the cache, before giving up. Resolve outside the
+		// stall episode, like the cache, before giving up. Each re-mint starts
+		// at the client after the one that minted the current source: asking
+		// the same client again draws the same capped URL (seen on the device
+		// as three renewals all stuck at byte 1048576). Resolve outside the
 		// armed deadline -- the watcher would cancel the resolution op -- and
 		// give the fresh URL its own window, still bounded by the recovery
 		// deadline and the startup limit.
@@ -83,10 +87,13 @@ static void pump(ytmdirect *d, uint64_t g) {
 			pthread_cond_broadcast(&d->change);
 			pthread_mutex_unlock(&d->lock);
 			ytm_stream_t *fresh = calloc(1, sizeof(*fresh));
-			bool ok = fresh && ytm_track_stream_op(d->track, fresh, &d->op) &&
+			bool ok = fresh && ytm_track_stream_op_from(d->track, fresh, &d->op, d->client[0] ? d->client : NULL) &&
 				fresh->kind == YTM_STREAM_FILE && fresh->content_length == total &&
 				!strcmp(fresh->mime, d->info.mime) && !strcmp(fresh->codecs, d->info.codecs) && fresh->url[0];
+			const char *minted = ok ? ytm_last_stream_client() : NULL;
 			pthread_mutex_lock(&d->lock);
+			if (ok && minted)
+				snprintf(d->client, sizeof(d->client), "%s", minted);
 			if (ok && active(d, g) && !http_op_cancelled(&d->op) &&
 				(!recovery || now() < recovery) && (!d->startup || now() < d->startup)) {
 				free(d->renewed);
@@ -153,6 +160,9 @@ static void *produce(void *arg) {
 	arm(d, start);
 	pthread_mutex_unlock(&d->lock);
 	bool ok = ytm_track_stream_op(d->track, &d->info, &d->op);
+	const char *minted = ok ? ytm_last_stream_client() : NULL;
+	if (minted)
+		snprintf(d->client, sizeof(d->client), "%s", minted);
 	pthread_mutex_lock(&d->lock);
  d->resolved=true;
  pthread_cond_broadcast(&d->change);
