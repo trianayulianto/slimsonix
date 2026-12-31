@@ -18,7 +18,6 @@
 #include "src/system/core/lang.h"
 #include "src/system/device/power.h"
 #include "src/system/device/system.h"
-#include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/radio.h"
 
@@ -104,7 +103,6 @@ static void do_reboot(void) {
 	browser_state_flush();
 	clock_shutdown();
 	radio_store_close();
-	subsoniccache_clear_on_exit();
 	ytmcache_clear_on_exit();
 	power_screen_off(); // same instant-feedback trick as the shutdown
 	storage_release_for_shutdown();

@@ -10,7 +10,6 @@
 #include "src/system/library/library.h"
 #include "src/system/core/logging.h"
 #include "src/system/bluetooth/btlog.h"
-#include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/abs_profiles.h"
 #include "src/system/device/sysserver.h"
@@ -222,7 +221,6 @@ void factoryreset_run(void) {
 	// Streaming caches (tracks and covers) go before the card is unmounted:
 	// after unmount_card() those files are unreachable, and a factory reset
 	// must not leave streamed tracks behind.
-	subsoniccache_clear_on_exit();
 	ytmcache_clear_on_exit();
 
 	// Push the time into the RTC as on every other exit path, otherwise the

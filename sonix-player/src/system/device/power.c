@@ -27,7 +27,6 @@
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/streaming/abs_download.h"
-#include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/device/adb.h"
 #include "src/system/library/library.h"
@@ -655,7 +654,7 @@ static bool streaming_playback_active(void) {
 
 // Whether the network is the point rather than an idle drain: SonixLink
 // waiting to be found, a browser halfway through an upload, a station
-// streaming, or a YTM/Subsonic fetch.
+// streaming, or a YTM fetch.
 //
 // The *_network_wanted() halves matter as much as the downloading ones: between
 // the end of one track and the first bytes of the next there is an HTTPS request
@@ -669,7 +668,6 @@ static bool wifi_in_use(void) {
 		   sonixlink_get_enabled() ||
 		   wifitransfer_get_enabled() ||
 		   ytmcache_downloading_id() > 0 || ytmcache_network_wanted() ||
-		   subsoniccache_fetching() || subsoniccache_network_wanted() ||
 		   ota_busy() || abs_download_busy();
 }
 
@@ -726,7 +724,6 @@ static bool player_is_busy(bool playing, uint32_t input_idle) {
 		   audiobookdb_scan_running() || wifitransfer_running() ||
 		   sonixlink_is_connected() || // a phone driving the player, not a switch left on
 		   ytmcache_downloading_id() > 0 ||
-		   subsoniccache_fetching() ||
 		   ota_busy() || abs_download_busy(); // a firmware update being fetched
 }
 

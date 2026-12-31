@@ -1109,7 +1109,7 @@ static bool stream_open_once(http_stream_t *st, const char *url, const char *ext
 	char request[4096];
 	int n;
 	if (body) {
-		// Subsonic: parameters in the body, so the credentials never reach an
+		// Parameters in the body, so the credentials never reach an
 		// access log. No ICY metadata here -- this is a file, not a station.
 		n = snprintf(request, sizeof(request),
 					 "POST %s HTTP/1.0\r\n"

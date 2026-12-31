@@ -55,10 +55,8 @@
 #include "src/system/streaming/abs_profiles.h"
 #include "src/system/streaming/abs_download.h"
 #include "src/system/streaming/audiobookshelf.h"
-#include "src/system/streaming/subsonic.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
-#include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytm.h"
 #include "src/gui/streaming/streaming.h"
@@ -157,7 +155,7 @@ static void host_open_browser_cb(lv_timer_t *timer) {
 // A track that may be missing from the card and still play: the streaming caches
 // fetch it again when its turn comes. Not something to take out of a queue.
 static bool fetched_on_demand(const char *path) {
-	return ytmcache_owns(path) || subsoniccache_owns(path);
+	return ytmcache_owns(path);
 }
 
 // Whether the file behind a queue entry is there. A track of a cue sheet is a
@@ -2539,7 +2537,6 @@ int main(int argc, char **argv) {
 	abs_profiles_init();
 	ytm_init();
 	audiobookshelf_init();
-	subsonic_init();
 
 	lv_init();
 
@@ -2825,7 +2822,6 @@ int main(int argc, char **argv) {
 	// gui_cfg.sd_root_path, which on the simulator is a different folder: the
 	// cache and the code that cleans it must agree on one root.
 	const char *card_root = storage_sd_root();
-	subsoniccache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	ytmcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// §9.3: the authenticated Audiobookshelf cover cache lives beside the
 	// other streaming caches, on the same card with the same lifecycle.

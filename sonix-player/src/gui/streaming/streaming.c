@@ -7,7 +7,6 @@
 #include "src/gui/streaming/audiobookshelfpage.h"
 #include "src/gui/streaming/radiopage.h"
 #include "src/gui/shell/settingsrow.h"
-#include "src/gui/streaming/subsonicpage.h"
 #include "src/gui/streaming/ytmpage.h"
 
 lv_obj_t *streaming_screen;
@@ -15,13 +14,11 @@ lv_obj_t *streaming_screen;
 void streaming_init(gui_config_t *cfg) {
 	ytmpage_init(cfg);
 	audiobookshelfpage_init(cfg);
-	subsonicpage_init(cfg);
 
 	const grid_entry_t entries[] = {
 		{"ytm", &icon_menu_ytmusic, &ytm_screen, NULL},
 		{"radio", &icon_menu_radio, &radiopage_screen, NULL},
 		{"audiobookshelf", &icon_menu_audiobooks, &audiobookshelf_screen, NULL},
-		{"subsonic", &icon_menu_streaming, &subsonic_screen, NULL},
 	};
 
 	// Two columns and three rows of tile, exactly like Music and Wireless, so a

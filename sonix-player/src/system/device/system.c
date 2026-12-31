@@ -41,7 +41,6 @@
 #include "src/system/streaming/abs_cover.h"
 #include "src/system/streaming/abs_download.h"
 #include "src/system/streaming/audiobookshelf.h"
-#include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/library/playcount.h"
@@ -960,7 +959,6 @@ static void card_databases_attach(const char *root) {
 	eq_presets_set_dir(root);
 	peq_presets_set_dir(root);
 	mseb_presets_set_dir(root);
-	subsoniccache_set_root(root);
 	ytmcache_set_root(root);
 	abs_cover_set_root(root); // §9.3: the cover cache reattaches with the card
 
