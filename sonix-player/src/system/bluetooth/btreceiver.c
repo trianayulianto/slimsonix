@@ -213,12 +213,10 @@ static snd_pcm_t *open_capture(const char *mac, unsigned rate, unsigned channels
 		return NULL;
 	}
 
-	// 24-bit streams (aptX HD) are packed three bytes a sample on the wire and
-	// on the capture PCM alike; opening them as S16 hands the output misaligned
-	// frames, which sounds like static. The output side already takes 24-bit.
-	snd_pcm_format_t format = (bits == 32)  ? SND_PCM_FORMAT_S32_LE
-								: (bits == 24) ? SND_PCM_FORMAT_S24_LE
-											   : SND_PCM_FORMAT_S16_LE;
+	// No S24_3LE here: the bluealsa plugin has no capture format for it and
+	// falls over on the first read. A 24-bit stream is captured as S32 (the
+	// plugin converts) and packed back down by the caller.
+	snd_pcm_format_t format = (bits == 32) ? SND_PCM_FORMAT_S32_LE : SND_PCM_FORMAT_S16_LE;
 	err = snd_pcm_set_params(pcm, format, SND_PCM_ACCESS_RW_INTERLEAVED, (unsigned)channels, (unsigned)rate,
 							 0, // no resampling: the rate is the sender's and has to stay it
 							 (unsigned)capture_ms() * 1000u);
@@ -275,7 +273,9 @@ static session_t capture_session(const char *mac, const char *name, bool may_gue
 	unsigned in_bits = info.bits ? info.bits : FALLBACK_BITS;
 	publish_format(name, &info);
 
-	snd_pcm_t *pcm = open_capture(mac, rate, channels, in_bits);
+	// The capture PCM runs wider than a 24-bit stream: see open_capture.
+	unsigned capture_bits = (in_bits == 24) ? 32 : in_bits;
+	snd_pcm_t *pcm = open_capture(mac, rate, channels, capture_bits);
 	if (!pcm) {
 		return SESSION_NO_PCM;
 	}
@@ -301,12 +301,16 @@ static session_t capture_session(const char *mac, const char *name, bool may_gue
 		return SESSION_OVER;
 	}
 
-	size_t in_frame = (size_t)channels * (in_bits / 8);
+	size_t in_frame = (size_t)channels * (capture_bits / 8);
 	void *chunk = malloc(CHUNK_FRAMES * in_frame);
 	int32_t *wide = widen ? malloc(CHUNK_FRAMES * (size_t)channels * sizeof(int32_t)) : NULL;
-	if (!chunk || (widen && !wide)) {
+	// A 24-bit stream arrives as S32 and is packed back to three bytes a
+	// sample for the output, which takes 24-bit as it comes.
+	uint8_t *packed = (in_bits == 24) ? malloc(CHUNK_FRAMES * (size_t)channels * 3u) : NULL;
+	if (!chunk || (widen && !wide) || (in_bits == 24 && !packed)) {
 		free(chunk);
 		free(wide);
+		free(packed);
 		audio_external_end();
 		snd_pcm_close(pcm);
 		set_error(tr("btreceiver_not_enough_memory"));
@@ -408,6 +412,16 @@ static session_t capture_session(const char *mac, const char *name, bool may_gue
 				wide[i] = (int32_t)((uint32_t)(uint16_t)src[i] << 16);
 			}
 			audio_external_write(wide, (int)got);
+		} else if (packed) {
+			const int32_t *src = chunk;
+			uint8_t *dst = packed;
+			for (snd_pcm_sframes_t i = 0; i < got * (snd_pcm_sframes_t)channels; i++) {
+				uint32_t v = (uint32_t)(src[i] >> 8);
+				*dst++ = (uint8_t)(v & 0xFFu);
+				*dst++ = (uint8_t)((v >> 8) & 0xFFu);
+				*dst++ = (uint8_t)((v >> 16) & 0xFFu);
+			}
+			audio_external_write(packed, (int)got);
 		} else {
 			audio_external_write(chunk, (int)got);
 		}
@@ -415,6 +429,7 @@ static session_t capture_session(const char *mac, const char *name, bool may_gue
 
 	free(chunk);
 	free(wide);
+	free(packed);
 	audio_external_end();
 	snd_pcm_close(pcm);
 	*heard_out = heard;
