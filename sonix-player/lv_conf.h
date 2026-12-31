@@ -105,10 +105,6 @@
 #define LV_THEME_DEFAULT_GROW 0
 #define LV_THEME_DEFAULT_TRANSITION_TIME 0
 
-/* The QR code on the Tidal sign-in page, which carries a phone straight to
- * link.tidal.com with the code already filled in. */
-#define LV_USE_QRCODE 1
-
 /* The widgets that are never built. LVGL turns most of them on by default and
  * the Makefile links every source in the library, so without --gc-sections an
  * unused widget is still carried. Switching off one that is used fails to link.
@@ -129,10 +125,11 @@
 #define LV_USE_LIST 0
 #define LV_USE_MENU 0
 #define LV_USE_MSGBOX 0
+#define LV_USE_QRCODE 0
 #define LV_USE_SCALE 0
 /* Runs of different faces flowing as one wrapped paragraph, which a label
- * cannot do. The ebook reader paginates against the height lv_spangroup
- * reports before drawing (lv_spangroup_get_expand_height). */
+ * cannot do: the release notes in src/gui/settings/fwupdate.c, with their bold
+ * stretches. */
 #define LV_USE_SPAN 1
 #define LV_USE_SPINBOX 0
 /* The spinner on screen is this player's own: src/gui/shell/spinner.c turns
@@ -143,10 +140,12 @@
 #define LV_USE_TILEVIEW 0
 #define LV_USE_WIN 0
 
-/* On although nothing here calls them: lv_qrcode is built on a canvas, and
- * lv_api_map_v8.h names lv_buttonmatrix_ctrl_t unguarded, so the type must
- * exist for any file that includes lvgl.h. */
+/* The waveform on Now Playing is drawn on one (src/gui/nowplaying/player.c). */
 #define LV_USE_CANVAS 1
+
+/* On although nothing here calls it: lv_api_map_v8.h names
+ * lv_buttonmatrix_ctrl_t unguarded, so the type must exist for any file that
+ * includes lvgl.h. */
 #define LV_USE_BUTTONMATRIX 1
 
 /* Every page is built with flex. Nothing calls lv_obj_set_grid_*. */

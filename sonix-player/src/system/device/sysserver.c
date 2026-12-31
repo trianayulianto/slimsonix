@@ -22,10 +22,9 @@
 
 // The mount path must not hold up startup: if the daemon does not answer
 // promptly it is not going to, and the player mounts the card itself instead.
-// The radios are the opposite case: sys_server runs bt-adapter, bt-device and
-// wpa_cli through a blocking system(), so a scan legitimately takes ten seconds
-// and a pairing longer. A two-second socket timeout abandoned commands that
-// were about to succeed, hence sysserver_request_timeout().
+// Every request uses this limit, the ones wifi.c sends included. sys_server runs
+// its commands through a blocking system(), so one that takes longer is reported
+// as failed here although the daemon may still finish it.
 #define SYSSERVER_TIMEOUT_MS 2000
 
 // MSG_NOSIGNAL keeps a closed connection from killing the process. Defined
