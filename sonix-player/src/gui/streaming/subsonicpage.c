@@ -337,7 +337,7 @@ static void fill_list(void) {
 // playback
 //
 // The tapped song is fetched before it plays: the cache publishes a file only
-// when the whole of it has arrived, so unlike Qobuz and Tidal there is nothing
+// when the whole of it has arrived, so unlike Qobuz and YTM there is nothing
 // to start halfway through. The rest of the album is queued by the path each
 // song WILL have, and the prepare callback fetches them one at a time as the
 // queue reaches them.
@@ -382,7 +382,7 @@ static void resume_if_waiting_async(void *user) {
 static bool song_is_cached(const char *song_id) { return subsoniccache_has(song_id); }
 
 // Called by device_state an instant before a file is started. Same contract as
-// the Qobuz and Tidal pages: false stops the load, and the queue is restarted
+// the Qobuz and YTM pages: false stops the load, and the queue is restarted
 // by resume_if_waiting_async() once the file is here.
 static bool subsonic_prepare_track(const char *path) {
 	if (!subsoniccache_owns(path)) {

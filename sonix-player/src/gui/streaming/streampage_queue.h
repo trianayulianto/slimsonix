@@ -4,8 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// The once-a-second queue watchdog shared by the Qobuz, Tidal and YouTube
-// Music pages.
+// The once-a-second queue watchdog shared by the Qobuz and YouTube Music
+// pages.
 //
 // It answers two questions that need the playback queue, which belongs to the
 // GUI thread: which queued cache files must not be evicted, and which track

@@ -2468,7 +2468,7 @@ static void rebuild_home(void) {
 		return;
 	}
 
-	// Unlike Tidal, YouTube Music answers searches without an account, so the
+	// YouTube Music answers searches without an account, so the
 	// page is usable signed out: search (the magnifier) and new releases. The
 	// account rows appear only once signed in; signing in means importing a
 	// browser session (see the login page).

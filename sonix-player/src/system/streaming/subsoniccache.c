@@ -13,7 +13,7 @@
 #include "src/system/core/md5.h"
 #include "src/system/streaming/subsonic.h"
 
-// The layout is qobuzcache's and tidalcache's, and for the same reasons: the
+// The layout is qobuzcache's, and for the same reasons: the
 // file name is a hash of the identity and not of the song, the sidecar says
 // whose file it is, the marker says the body has not finished arriving, and the
 // directory prefix answers "is this ours" without a table.

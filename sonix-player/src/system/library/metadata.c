@@ -2284,7 +2284,7 @@ static void read_sidecar_tags(const char *filepath, song_metadata_t *out) {
 		}
 
 		// The sidecar wins over the file's own tags. It exists only beside a
-		// cached track (Qobuz, Tidal, YTM) and was written from
+		// cached track (Qobuz, YTM) and was written from
 		// what the service says, while the file's tags are whatever someone else
 		// published, or none at all.
 		//

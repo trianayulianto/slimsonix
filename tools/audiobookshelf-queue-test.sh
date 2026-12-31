@@ -119,7 +119,6 @@ printf 'audiobookshelf-queue-test.sh: power busy-gate consult asserted (wifi_in_
 STREAMTURN="$ROOT/sonix-player/src/system/streaming/streamturn.c"
 for registrant in \
 	"$ROOT/sonix-player/src/system/streaming/qobuzcache.c" \
-	"$ROOT/sonix-player/src/system/streaming/tidalcache.c" \
 	"$ROOT/sonix-player/src/system/streaming/ytmcache.c" \
 	"$ROOT/sonix-player/src/system/streaming/abs_download.c"; do
 	grep -q 'streamturn_register_abandon(' "$registrant" ||

@@ -5,7 +5,7 @@
 #include "src/gui/shell/gui.h"
 #include "src/gui/shell/keyboard.h"
 
-// The search page shared by the Qobuz, Tidal and YouTube Music pages.
+// The search page shared by the Qobuz and YouTube Music pages.
 //
 // It owns the parts that are the same everywhere: the text field, the clear
 // button, the keyboard, the selected-kind index and the open/clear/focus

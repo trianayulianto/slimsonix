@@ -44,7 +44,6 @@
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/radio.h"
-#include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/library/playcount.h"
 #include "src/system/library/library.h"
@@ -964,7 +963,6 @@ static void card_databases_attach(const char *root) {
 	mseb_presets_set_dir(root);
 	qobuzcache_set_root(root);
 	subsoniccache_set_root(root);
-	tidalcache_set_root(root);
 	ytmcache_set_root(root);
 	abs_cover_set_root(root); // §9.3: the cover cache reattaches with the card
 

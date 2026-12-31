@@ -7,7 +7,7 @@
 
 #include "src/system/library/mp4flac.h"
 
-// The DASH shape shared by Tidal and YouTube Music: an init segment followed by
+// The DASH shape YouTube Music serves: an init segment followed by
 // numbered segments, unwrapped from fragmented MP4 into FLAC as they arrive.
 // The segment URL building and the download bookkeeping stay with the provider;
 // fetching, unwrapping and the prebuffer head are here.

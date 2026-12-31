@@ -5,8 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// The on-card half of a streaming cache, shared by Qobuz, Tidal and YouTube
-// Music: the directory, the growing-file markers, measuring and pruning,
+// The on-card half of a streaming cache, shared by Qobuz and YouTube Music: the directory, the growing-file markers, measuring and pruning,
 // the periodic sweep, the protected/recent rings, the cover cleanup and the
 // .tags sidecar reader.
 //

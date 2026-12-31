@@ -10,7 +10,7 @@
 // for radio-browser.info -- an array of flat objects, all strings and numbers
 // -- that works in twenty lines.
 //
-// Qobuz and Tidal nest four or five levels deep
+// Qobuz nests four or five levels deep
 //
 //     {"tracks":{"items":[{"album":{"image":{"small":"..."}},"performer":{...}}]}}
 //
@@ -51,8 +51,8 @@ typedef struct {
 } json_doc_t;
 
 // How deep nesting may go before the document is rejected. Without a limit a
-// document of nothing but opening brackets takes down the stack. Qobuz and
-// Tidal never pass the fifth level.
+// document of nothing but opening brackets takes down the stack. Qobuz
+// never passes the fifth level.
 #define JSON_MAX_DEPTH 64
 
 // Parses `text`. False on malformed JSON, out of memory, or nesting past the

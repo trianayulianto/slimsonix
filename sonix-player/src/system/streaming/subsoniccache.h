@@ -6,7 +6,7 @@
 
 // The songs fetched from the server, kept on the card while they play.
 //
-// The model is the one qobuzcache.c and tidalcache.c already use, and for the
+// The model is the one qobuzcache.c already uses, and for the
 // same reasons: a file named after a hash of the identity, a sidecar that
 // proves whose file it is, a marker that says the body is incomplete, and a
 // path prefix that answers "is this one of ours" without a table.

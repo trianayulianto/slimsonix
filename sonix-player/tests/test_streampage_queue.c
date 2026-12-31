@@ -151,7 +151,7 @@ static int failures;
 		}                                                                                                          \
 	} while (0)
 
-// A shuffled mixed queue: current is a Qobuz track, one Tidal and one local
+// A shuffled mixed queue: current is a Qobuz track, one YTM and one local
 // path sit inside the window, and only the later Qobuz track is missing.
 static void test_shuffled_mixed(void) {
 	fake_t f;
@@ -160,7 +160,7 @@ static void test_shuffled_mixed(void) {
 	f.current = 1;
 	add_row(&f, 0, "/local/zero.flac", 0, false);
 	add_row(&f, 1, "/qobuz/11.flac", 11, true);
-	add_row(&f, 2, "/tidal/99.flac", 99, false);
+	add_row(&f, 2, "/ytm/99.flac", 99, false);
 	add_row(&f, 3, "/qobuz/13.flac", 13, false);
 	add_row(&f, 4, "/local/four.flac", 0, false);
 
@@ -174,7 +174,7 @@ static void test_shuffled_mixed(void) {
 	CHECK(f.protected_calls == 1);
 	CHECK(f.protected_count == 4);
 	CHECK(strcmp(f.protected_paths[0], "/qobuz/11.flac") == 0);
-	CHECK(strcmp(f.protected_paths[1], "/tidal/99.flac") == 0);
+	CHECK(strcmp(f.protected_paths[1], "/ytm/99.flac") == 0);
 	CHECK(strcmp(f.protected_paths[2], "/qobuz/13.flac") == 0);
 	CHECK(strcmp(f.protected_paths[3], "/local/four.flac") == 0);
 	CHECK(f.want_calls == 1);

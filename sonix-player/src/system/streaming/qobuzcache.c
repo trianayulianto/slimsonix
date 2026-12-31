@@ -39,7 +39,7 @@ static void set_error(const char *what) { snprintf(last_error, sizeof(last_error
 void qobuzcache_abandon_all(void);
 
 // Registers with the shared turn once, at the first opportunity: from then on
-// a track requested from Tidal knows how to make a Qobuz download let go, and
+// a track requested from YTM knows how to make a Qobuz download let go, and
 // vice versa.
 static void register_abandon_once(void) {
 	static bool done;

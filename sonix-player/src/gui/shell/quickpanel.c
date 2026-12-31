@@ -44,10 +44,8 @@
 #include "src/system/device/power.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/qobuzsync.h"
-#include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytmsync.h"
-#include "src/system/streaming/tidalsync.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/net/wifi.h"
@@ -488,23 +486,11 @@ static void refresh_now_playing_card(void) {
 	radio_station_t station;
 	bool fav;
 	long qobuz_id = 0;
-	long tidal_id = 0;
 	if (radio_current_station(&station)) {
 		fav = radio_fav_contains(station.uuid);
 	} else if (ytmcache_owns(state.current_file)) {
 		fav = ytmsync_is_favorite(ytmcache_track_id(state.current_file));
 		ytmsync_favorites_refresh(player_ytm_favorites_changed);
-	} else if (state.current_file[0] && (tidal_id = tidalcache_track_id(state.current_file)) > 0) {
-		// Same reasoning as the Qobuz case below: the star must report what is on
-		// the account, not what is in the local database.
-		//
-		// The local mirror is also refreshed, because it may not be populated
-		// yet: the control centre can be opened on a Tidal track without the
-		// player ever having been visited, and an empty star on a track that is
-		// a favourite turns the next tap into an "add" for something already
-		// added.
-		fav = tidalsync_is_favorite(tidal_id);
-		tidalsync_favorites_refresh(NULL);
 	} else if (state.current_file[0] && (qobuz_id = qobuzcache_track_id(state.current_file)) > 0) {
 		// A Qobuz track: the star reports the account state, like the player's.
 		// Reading the local database here would draw a star that disagrees with
@@ -987,13 +973,6 @@ static void qp_fav_done(bool ok, const char *error, void *user) {
 	gui_post(qp_fav_error_async, NULL);
 }
 
-static void qp_tidal_fav_done(bool ok, const char *error, void *user) {
-	(void)user;
-	snprintf(qp_fav_error, sizeof(qp_fav_error), "%s",
-			 ok ? "" : (error && error[0] ? error : tr("tidal_favourites_failed")));
-	gui_post(qp_fav_error_async, NULL);
-}
-
 static void star_cb(lv_event_t *e) {
 	(void)e;
 
@@ -1029,15 +1008,6 @@ static void star_cb(lv_event_t *e) {
 		bool want = !qobuzsync_is_favorite(qobuz_id);
 		qobuzsync_favorite_toggle(qobuz_id, want, qp_fav_done, NULL);
 		refresh_now_playing_card(); // the local mirror already flipped, so redraw at once
-		player_refresh_now_playing();
-		return;
-	}
-
-	long tidal_id = tidalcache_track_id(state.current_file);
-	if (tidal_id > 0) {
-		bool want = !tidalsync_is_favorite(tidal_id);
-		tidalsync_favorite_toggle(tidal_id, want, qp_tidal_fav_done, NULL);
-		refresh_now_playing_card();
 		player_refresh_now_playing();
 		return;
 	}

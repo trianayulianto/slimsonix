@@ -12,7 +12,6 @@
 #include "src/system/bluetooth/btlog.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
-#include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/abs_profiles.h"
 #include "src/system/device/sysserver.h"
@@ -226,7 +225,6 @@ void factoryreset_run(void) {
 	// must not leave streamed tracks behind.
 	qobuzcache_clear_on_exit();
 	subsoniccache_clear_on_exit();
-	tidalcache_clear_on_exit();
 	ytmcache_clear_on_exit();
 
 	// Push the time into the RTC as on every other exit path, otherwise the

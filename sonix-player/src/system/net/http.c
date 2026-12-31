@@ -148,7 +148,7 @@ static bool url_parse(const char *url, url_t *out) {
 		}
 	}
 
-	// Never request a truncated path. Tidal segment URLs carry a signed query
+	// Never request a truncated path. Stream URLs carry a signed query
 	// (Policy, Signature, Key-Pair-Id) well past five hundred characters, and
 	// cutting the tail yields a URL the CDN rejects with 403 -- a failure that
 	// looks like a subscription problem from outside rather than a short
@@ -615,7 +615,7 @@ static void read_until_close(conn_t *c, body_t *b, http_op_t *op) {
 // The same, for a body of a known length.
 //
 // Returns false when less arrived than the server promised. The distinction
-// matters: a Tidal segment cut in half by a Wi-Fi hiccup and accepted as good
+// matters: a segment cut in half by a Wi-Fi hiccup and accepted as good
 // becomes a gap mid-track, inside a file then marked complete and never
 // re-downloaded.
 static bool read_length(conn_t *c, body_t *b, size_t content_length, http_op_t *op) {

@@ -7,8 +7,7 @@
 #include "src/system/decode/growfile.h"
 #include "src/system/net/http.h"
 
-// A segment URL can run past a kilobyte on YouTube Music; Tidal's is shorter
-// but the shared buffer has to hold either.
+// A segment URL can run past a kilobyte on YouTube Music.
 #define DASH_URL_MAX 2048
 
 bool streamcache_dash_pump(const streamcache_dash_t *d, int count, bool *finished) {

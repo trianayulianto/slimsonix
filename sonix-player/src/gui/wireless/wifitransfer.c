@@ -287,7 +287,7 @@ static void set_transfer(bool on) {
 	if (on) {
 		stop_playback_and_warn();
 
-		// A Qobuz or Tidal track can be stopped only
+		// A Qobuz or YTM track can be stopped only
 		// because its file has not arrived yet: the download carries on and the
 		// page that owns it starts playing the moment it lands. What is in
 		// flight is dropped here, and while the server is up those pages

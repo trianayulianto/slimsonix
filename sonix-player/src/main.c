@@ -57,12 +57,10 @@
 #include "src/system/streaming/audiobookshelf.h"
 #include "src/system/streaming/qobuz.h"
 #include "src/system/streaming/subsonic.h"
-#include "src/system/streaming/tidal.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
-#include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytm.h"
 #include "src/gui/streaming/streaming.h"
@@ -161,7 +159,7 @@ static void host_open_browser_cb(lv_timer_t *timer) {
 // A track that may be missing from the card and still play: the streaming caches
 // fetch it again when its turn comes. Not something to take out of a queue.
 static bool fetched_on_demand(const char *path) {
-	return ytmcache_owns(path) || qobuzcache_owns(path) || tidalcache_owns(path) || subsoniccache_owns(path);
+	return ytmcache_owns(path) || qobuzcache_owns(path) || subsoniccache_owns(path);
 }
 
 // Whether the file behind a queue entry is there. A track of a cue sheet is a
@@ -2544,7 +2542,6 @@ int main(int argc, char **argv) {
 	// and test injection; on the device the fixed userdata path applies.
 	abs_profiles_init();
 	qobuz_init();
-	tidal_init();
 	ytm_init();
 	audiobookshelf_init();
 	subsonic_init();
@@ -2835,7 +2832,6 @@ int main(int argc, char **argv) {
 	const char *card_root = storage_sd_root();
 	qobuzcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	subsoniccache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-	tidalcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	ytmcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// §9.3: the authenticated Audiobookshelf cover cache lives beside the
 	// other streaming caches, on the same card with the same lifecycle.
@@ -2855,7 +2851,6 @@ int main(int argc, char **argv) {
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.
 	library_forget_under(qobuzcache_dir());
-	library_forget_under(tidalcache_dir());
 	library_forget_under(ytmcache_dir());
 	if (!tls_available()) {
 		fprintf(stderr, "tls: unavailable; https radio stations cannot be opened\n");

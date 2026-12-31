@@ -27,8 +27,6 @@
 #include "src/system/core/utils.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/qobuzsync.h"
-#include "src/system/streaming/tidalcache.h"
-#include "src/system/streaming/tidalsync.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytmsync.h"
 
@@ -94,7 +92,6 @@ static char pending_track[512];
 // lives in the cache, which empties itself, so a local playlist holding it
 // would be a list of dead paths within an afternoon.
 static long pending_qobuz_id;
-static long pending_tidal_id;
 static long pending_ytm_id;
 static uintptr_t picker_serial;
 static bool sync_busy;
@@ -691,8 +688,7 @@ static void playlists_ready_async(void *user) {
 	if (!picking) {
 		return;
 	}
-	if ((pending_qobuz_id && qobuzsync_playlists_known()) || (pending_tidal_id && tidalsync_playlists_known()) ||
-		(pending_ytm_id && ytmsync_playlists_known())) {
+	if ((pending_qobuz_id && qobuzsync_playlists_known()) || (pending_ytm_id && ytmsync_playlists_known())) {
 		rebuild_rows();
 	} else if (pending_ytm_id) {
 		lv_label_set_text(empty_label, tr(ytm_logged_in() ? "ytm_cannot_reach_ytm" : "ytm_not_signed_in"));
@@ -724,9 +720,6 @@ static void service_row_clicked_cb(lv_event_t *e) {
 	if (pending_ytm_id > 0) {
 		sync_busy = true;
 		ytmsync_playlist_add(playlist_id, pending_ytm_id, sync_done_cb, (void *)picker_serial);
-	} else if (pending_tidal_id > 0) {
-		sync_busy = true;
-		tidalsync_playlist_add(playlist_id, pending_tidal_id, sync_done_cb, (void *)picker_serial);
 	}
 }
 
@@ -1420,7 +1413,7 @@ static void name_accept_cb(lv_event_t *e) {
 		return;
 	}
 
-	if (picking && (pending_qobuz_id || pending_tidal_id || pending_ytm_id)) {
+	if (picking && (pending_qobuz_id || pending_ytm_id)) {
 		if (sync_busy) {
 			return;
 		}
@@ -1428,8 +1421,6 @@ static void name_accept_cb(lv_event_t *e) {
 		sync_busy = true;
 		if (pending_ytm_id) {
 			ytmsync_playlist_create_with(name, pending_ytm_id, sync_done_cb, (void *)picker_serial);
-		} else if (pending_tidal_id) {
-			tidalsync_playlist_create_with(name, pending_tidal_id, sync_done_cb, (void *)picker_serial);
 		} else {
 			qobuzsync_playlist_create_with(name, pending_qobuz_id, sync_done_cb, (void *)picker_serial);
 		}
@@ -1618,7 +1609,7 @@ static void rebuild_rows(void) {
 	// The "new playlist" row comes first in both modes: it is the only way the
 	// first playlist can be made. Not over the card folder, which is read only;
 	// an account's playlists can still be made from here.
-	bool can_create = !playlists_card_folder_mode() || (picking && (pending_qobuz_id || pending_tidal_id || pending_ytm_id));
+	bool can_create = !playlists_card_folder_mode() || (picking && (pending_qobuz_id || pending_ytm_id));
 	if (can_create) {
 		add_new_row();
 	}
@@ -1641,19 +1632,6 @@ static void rebuild_rows(void) {
 		// function again once it does.
 		if (!qobuzsync_playlists_known()) {
 			qobuzsync_playlists_refresh(playlists_changed);
-		}
-	} else if (picking && pending_tidal_id > 0) {
-		tidal_playlist_t got[TIDALSYNC_PLAYLISTS_MAX];
-		int total = tidalsync_playlists(got, TIDALSYNC_PLAYLISTS_MAX);
-		for (int i = 0; i < total; i++) {
-			char subtitle[48];
-			snprintf(subtitle, sizeof(subtitle), tr(got[i].track_count == 1 ? "playlist_track_2" : "playlist_tracks"),
-					 got[i].track_count);
-			add_row(got[i].name, subtitle, &icon_list_music, 0, got[i].id, NULL, NULL);
-			count++;
-		}
-		if (!tidalsync_playlists_known()) {
-			tidalsync_playlists_refresh(playlists_changed);
 		}
 	} else if (picking && pending_ytm_id) {
 		if (!ytm_logged_in()) {
@@ -1704,7 +1682,6 @@ static void select_track(const char *path, long ytm_id) {
 	sync_busy = false;
 	snprintf(pending_track, sizeof(pending_track), "%s", path);
 	pending_qobuz_id = qobuzcache_track_id(path);
-	pending_tidal_id = tidalcache_track_id(path);
 	pending_ytm_id = ytm_id;
 }
 
@@ -1728,7 +1705,6 @@ static void open_picker(const char *path, long ytm_id) {
 	select_track(path, ytm_id);
 	lv_label_set_text(title_label, pending_ytm_id ? tr("ytm")
 								   : pending_qobuz_id ? tr("playlist_qobuz_playlist")
-								   : pending_tidal_id ? tr("playlist_tidal_playlist")
 													  : tr("playlist_add_to_playlist_2"));
 	name_layer_hide();
 	import_layer_hide();

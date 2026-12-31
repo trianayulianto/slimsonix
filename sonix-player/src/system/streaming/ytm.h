@@ -137,7 +137,7 @@ typedef struct {
 // Identifiers
 //
 // YouTube names a song by an 11-character video id and an artist by a channel
-// id, but the page, the cache and the sync code (all born from Tidal's) carry
+// id, but the page, the cache and the sync code carry
 // tracks and artists as a `long`. Rather than rewrite all of it, the string is
 // hashed to a positive 31-bit number (FNV-1a), which is stable across restarts
 // -- a cache file "123456.aac" means the same song tomorrow -- and the string

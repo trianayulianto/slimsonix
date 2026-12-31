@@ -7,7 +7,7 @@
 
 // What the player writes back to a streaming account, off the UI thread.
 //
-// Tidal, YouTube Music and Qobuz all need the same thing: a favourites mirror
+// YouTube Music and Qobuz both need the same thing: a favourites mirror
 // the star can read without waiting for the network, and one worker with a
 // bounded queue for the taps that have to land on the account. Only the
 // provider calls differ, so they live in streamsync_ops_t and the rest is
@@ -31,7 +31,7 @@
 typedef void (*streamsync_done_cb)(bool ok, const char *error, void *user);
 
 typedef struct {
-	// Log prefix and thread name, e.g. "tidalsync" and "tidal sync".
+	// Log prefix and thread name, e.g. "ytmsync" and "ytm sync".
 	const char *label;
 	const char *thread_name;
 

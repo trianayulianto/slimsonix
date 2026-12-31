@@ -44,11 +44,11 @@ void streamturn_release(void) {
 	pthread_mutex_unlock(&lock);
 }
 
-// Four registrants in this tree -- Qobuz, Tidal, YTM, the ABS download
+// Three registrants in this tree -- Qobuz, YTM, the ABS download
 // queue -- with decided margin (see streamturn.h).
 //
 // The abandon table: STREAMTURN_ABANDON_MAX slots for the registrants named
-// in streamturn.h (qobuzcache, tidalcache, ytmcache, the ABS download
+// in streamturn.h (qobuzcache, ytmcache, the ABS download
 // queue) plus decided margin. Formerly exactly four -- which is also exactly
 // how many services register -- so adding a fourth registrant would have
 // silently dropped its abandon (register's overflow was a quiet no-op), and a

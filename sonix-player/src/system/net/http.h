@@ -276,7 +276,7 @@ bool http_last_truncated(void);
 // Requests that are not GET
 //
 // Qobuz gets by with GET alone -- even adding a favourite is a GET with query
-// parameters, which is their choice. Tidal does not: login is a POST with a
+// parameters, which is their choice. Others do not: login is a POST with a
 // form body, favourites are written with POST and removed with DELETE, and a
 // successful DELETE answers 204 with no body.
 //
@@ -299,8 +299,8 @@ typedef struct {
 	size_t body_len;
 
 	// The body's type. NULL with a body present means
-	// "application/x-www-form-urlencoded", which is what both Tidal's login
-	// endpoint and its writes expect.
+	// "application/x-www-form-urlencoded", which is what login
+	// endpoints expect.
 	const char *content_type;
 
 	// Keep the body of a 4xx instead of discarding it: that is where the API

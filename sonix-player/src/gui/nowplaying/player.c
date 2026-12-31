@@ -50,8 +50,6 @@
 #include "src/system/streaming/audiobookshelf.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/qobuzsync.h"
-#include "src/system/streaming/tidalcache.h"
-#include "src/system/streaming/tidalsync.h"
 #include "src/system/streaming/ytm.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytmsync.h"
@@ -298,8 +296,7 @@ static int badge_top(void) { return BADGE_INSET + (bar_always ? bar_height : 0);
 
 static lv_obj_t *live_badge;	   // live indicator, top right over the artwork
 static lv_obj_t *qobuz_badge;	   // the Qobuz mark, in the same corner
-static lv_obj_t *ytm_badge;
-static lv_obj_t *tidal_badge;	   // and the Tidal one, over it: only one ever shows
+static lv_obj_t *ytm_badge;		   // and the YouTube Music one, over it: only one ever shows
 static lv_obj_t *abs_sync_label;   // the Audiobookshelf status, centred above the artwork
 static bool live_mode;
 static bool live_transport_hidden; // prev/next taken away on a stream
@@ -664,9 +661,6 @@ static void apply_live_mode(bool live) {
 	if (ytm_badge && live) {
 		lv_obj_set_hidden(ytm_badge, true);
 	}
-	if (tidal_badge && live) {
-		lv_obj_set_hidden(tidal_badge, true);
-	}
 	if (qobuz_badge && live) {
 		lv_obj_set_hidden(qobuz_badge, true);
 	}
@@ -860,7 +854,7 @@ static void audiobook_seek_by(double delta, const device_state_t *state) {
 // Books have their own because they are listened to differently: a stretch that
 // is right for falling asleep to music is not the one somebody chose for a
 // chapter. Everything else the transport plays --
-// the card, Tidal, Qobuz -- is one thing and gets one timer.
+// the card, YTM, Qobuz -- is one thing and gets one timer.
 //
 // Two sources are none of them, and for the same reason: they do not go
 // through the player's transport at all. The radio and the
@@ -1132,7 +1126,7 @@ static void apply_playback_status(audio_status_t status) {
 // "3/24": which track of the queue is playing.
 //
 // It reads the queue itself, so it says the same thing whatever filled it --
-// tracks off the card, a Tidal or Qobuz album.
+// tracks off the card, a YTM or Qobuz album.
 //
 // The number is the track's place in the LIST, not in the dealt order: under
 // shuffle those are two different things, and the list is the one that means
@@ -1728,7 +1722,7 @@ static void paint_alt_tint(void) {
 // leaves the player dressed as the wrong thing.
 //
 // Everything that is not a file on the card is somebody else's audio passing
-// through: the radio has no length, Qobuz, Tidal and YTM all play out of
+// through: the radio has no length, Qobuz and YTM both play out of
 // a cache folder that is emptied behind them.
 //
 // An audiobook is the one exception that IS a file on the card. It is left out
@@ -1742,7 +1736,7 @@ static bool playing_local_file(const device_state_t *state) {
 		return false;
 	}
 	const char *f = state->current_file;
-	return !qobuzcache_owns(f) && !tidalcache_owns(f) && !ytmcache_owns(f);
+	return !qobuzcache_owns(f) && !ytmcache_owns(f);
 }
 
 // Puts the progress slider over the waveform, or back where it belongs.
@@ -3329,7 +3323,7 @@ static int studio_cover_geometry(int *top_out) {
 	return size;
 }
 
-// The four marks that say where a track comes from -- Qobuz, Tidal, YTM,
+// The three marks that say where a track comes from -- Qobuz, YTM,
 // and the red one for a live stream -- share the top right corner of the
 // artwork, which in this arrangement is where the ellipsis went. They move
 // down under it and keep its right edge, so the two read as one column.
@@ -3337,7 +3331,7 @@ static int studio_cover_geometry(int *top_out) {
 // `parent` of NULL leaves them where they are and only re-places them, which
 // is what studio_place() wants on a relayout.
 static void studio_badges_move(lv_obj_t *parent, int y) {
-	lv_obj_t *const marks[] = {live_badge, qobuz_badge, tidal_badge, ytm_badge};
+	lv_obj_t *const marks[] = {live_badge, qobuz_badge, ytm_badge};
 	for (size_t i = 0; i < sizeof(marks) / sizeof(marks[0]); i++) {
 		if (!marks[i]) {
 			continue;
@@ -3509,7 +3503,7 @@ static void studio_take_back(void) {
 		}
 		// The marks go back to the corner of the artwork they share with every
 		// other arrangement.
-		lv_obj_t *const marks[] = {live_badge, qobuz_badge, tidal_badge, ytm_badge};
+		lv_obj_t *const marks[] = {live_badge, qobuz_badge, ytm_badge};
 		for (size_t i = 0; i < sizeof(marks) / sizeof(marks[0]); i++) {
 			if (marks[i]) {
 				lv_obj_set_parent(marks[i], cover_panel);
@@ -3918,7 +3912,7 @@ static bool glass_page_wanted(void) {
 
 static void update_layout(const device_state_t *state) {
 	// Studio only wants a picture and a name, and takes whatever is playing:
-	// a file, a cached Qobuz or Tidal track, a book, a station.
+	// a file, a cached Qobuz or YTM track, a book, a station.
 	bool local = playing_local_file(state);
 	bool lyrics = lyrics_wanted && local;
 	// The glass card, when the Glass skin puts it up, covers the whole page,
@@ -4664,7 +4658,6 @@ static void fav_refresh_async(void *user) {
 }
 
 static void qobuz_favorites_changed(void) { gui_post(fav_refresh_async, NULL); }
-static void tidal_favorites_changed(void) { gui_post(fav_refresh_async, NULL); }
 void player_ytm_favorites_changed(void) { gui_post(fav_refresh_async, NULL); }
 
 // The Qobuz id of the loaded track, 0 when what is playing does not come from
@@ -4677,7 +4670,7 @@ static long current_qobuz_track(void) {
 	return state.current_file[0] ? qobuzcache_track_id(state.current_file) : 0;
 }
 
-// The same for Tidal. Two separate questions rather than one returning "which
+// The same for YouTube Music. Two separate questions rather than one returning "which
 // service": the two caches live in different directories, so a path can answer
 // yes to at most one, which makes it impossible by construction for the player
 // to believe a track comes from both.
@@ -4685,12 +4678,6 @@ static long current_ytm_track(void) {
 	device_state_t state;
 	device_state_get(&state);
 	return state.current_file[0] ? ytmcache_track_id(state.current_file) : 0;
-}
-
-static long current_tidal_track(void) {
-	device_state_t state;
-	device_state_get(&state);
-	return state.current_file[0] ? tidalcache_track_id(state.current_file) : 0;
 }
 
 // The Qobuz mark, top right, when what is playing comes from there. Same place
@@ -4705,8 +4692,7 @@ static void update_qobuz_badge(void) {
 	// leaving each badge to hide itself -- which is how they would eventually
 	// have overlapped.
 	bool from_qobuz = !live_mode && current_qobuz_track() != 0;
-	bool from_tidal = !live_mode && !from_qobuz && current_tidal_track() != 0;
-	bool from_ytm = !live_mode && !from_qobuz && !from_tidal && current_ytm_track() != 0;
+	bool from_ytm = !live_mode && !from_qobuz && current_ytm_track() != 0;
 	if (ytm_badge) {
 		if (from_ytm) {
 			lv_obj_set_hidden(ytm_badge, false);
@@ -4724,14 +4710,6 @@ static void update_qobuz_badge(void) {
 			lv_obj_set_hidden(qobuz_badge, true);
 		}
 	}
-	if (tidal_badge) {
-		if (from_tidal) {
-			lv_obj_set_hidden(tidal_badge, false);
-			lv_obj_move_foreground(tidal_badge);
-		} else {
-			lv_obj_set_hidden(tidal_badge, true);
-		}
-	}
 }
 
 // Repaints the star from the database: filled yellow when the loaded track
@@ -4747,7 +4725,6 @@ static void update_fav_button(void) {
 	radio_station_t station;
 	bool starred = false;
 	long qobuz_id = 0;
-	long tidal_id = 0;
 	long ytm_id = 0;
 	if (radio_current_station(&station)) {
 		starred = radio_fav_contains(station.uuid);
@@ -4757,9 +4734,6 @@ static void update_fav_button(void) {
 		// and asked for -- one request per session, not one per song.
 		starred = qobuzsync_is_favorite(qobuz_id);
 		qobuzsync_favorites_refresh(qobuz_favorites_changed);
-	} else if ((tidal_id = current_tidal_track()) > 0) {
-		starred = tidalsync_is_favorite(tidal_id);
-		tidalsync_favorites_refresh(tidal_favorites_changed);
 	} else if ((ytm_id = current_ytm_track()) > 0) {
 		starred = ytmsync_is_favorite(ytm_id);
 		if (ytm_logged_in()) {
@@ -4814,12 +4788,6 @@ static void qobuz_fav_done(bool ok, const char *error, void *user) {
 	gui_post(fav_error_async, NULL);
 }
 
-static void tidal_fav_done(bool ok, const char *error, void *user) {
-	(void)user;
-	snprintf(fav_error, sizeof(fav_error), "%s", ok ? "" : (error && error[0] ? error : tr("tidal_favourites_failed")));
-	gui_post(fav_error_async, NULL);
-}
-
 static void ytm_fav_done(bool ok, const char *error, void *user) {
 	(void)user;
 	if (!ok) {
@@ -4856,14 +4824,6 @@ static void fav_btn_event_cb(lv_event_t *e) {
 		bool want = !qobuzsync_is_favorite(qobuz_id);
 		qobuzsync_favorite_toggle(qobuz_id, want, qobuz_fav_done, NULL);
 		update_fav_button(); // the mirror has already flipped: shows at once
-		return;
-	}
-
-	long tidal_id = tidalcache_track_id(state.current_file);
-	if (tidal_id > 0) {
-		bool want = !tidalsync_is_favorite(tidal_id);
-		tidalsync_favorite_toggle(tidal_id, want, tidal_fav_done, NULL);
-		update_fav_button();
 		return;
 	}
 
@@ -4961,7 +4921,7 @@ static void update_format_label(const device_state_t *state) {
 	// for a radio station -- is its bitrate.
 	if (audio_stream_is_lossy()) {
 		// The nominal figure first, the one written in the file. It is the
-		// only one showable on a Qobuz or Tidal track: the cache file is still
+		// only one showable on a Qobuz or YTM track: the cache file is still
 		// growing while it plays, so the bytes-over-seconds average climbed on
 		// screen until the download finished and it settled.
 		int kbps = audio_get_stream_bitrate_kbps();
@@ -4970,8 +4930,7 @@ static void update_format_label(const device_state_t *state) {
 		// AAC) the real average stands in -- but only once the download has
 		// finished, for the reason just given.
 		struct stat st;
-		if (kbps <= 0 && !qobuzcache_owns(state->current_file) && !tidalcache_owns(state->current_file) &&
-			!ytmcache_owns(state->current_file) &&
+		if (kbps <= 0 && !qobuzcache_owns(state->current_file) && !ytmcache_owns(state->current_file) &&
 			state->progress_total_secs > 0.5 && stat(state->current_file, &st) == 0 && st.st_size > 0) {
 			kbps = (int)((double)st.st_size * 8.0 / state->progress_total_secs / 1000.0 + 0.5);
 		}
@@ -6331,7 +6290,7 @@ void player_set_statusbar_always(bool on) {
 	// The marks in the artwork's corner, and everything lined up with the
 	// chevron, follow it down or back up.
 	if (!studio_up) {
-		lv_obj_t *const marks[] = {live_badge, qobuz_badge, tidal_badge, ytm_badge};
+		lv_obj_t *const marks[] = {live_badge, qobuz_badge, ytm_badge};
 		for (size_t i = 0; i < sizeof(marks) / sizeof(marks[0]); i++) {
 			if (marks[i]) {
 				lv_obj_align(marks[i], LV_ALIGN_TOP_RIGHT, -BADGE_INSET, badge_top());
@@ -7136,11 +7095,6 @@ void player_init(gui_config_t *cfg) {
 	lv_image_set_src(ytm_badge, &icon_ytmusic_badge);
 	lv_obj_align(ytm_badge, LV_ALIGN_TOP_RIGHT, -BADGE_INSET, badge_top());
 	lv_obj_set_hidden(ytm_badge, true);
-
-	tidal_badge = lv_image_create(cover_panel);
-	lv_image_set_src(tidal_badge, &icon_tidal_badge);
-	lv_obj_align(tidal_badge, LV_ALIGN_TOP_RIGHT, -BADGE_INSET, badge_top());
-	lv_obj_set_hidden(tidal_badge, true);
 
 	// Shown while there is no artwork for the current track.
 	cover_placeholder_icon = lv_image_create(cover_panel);
