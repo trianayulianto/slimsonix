@@ -39,7 +39,7 @@ void player_lyrics_reload(const char *path);
 
 // The "4/12" under the progress bar: the place in the queue as the screen shows
 // it (the deal's order under shuffle) and the length. False, with both zero,
-// where the screen shows nothing -- one track, a book, DLNA, a stream.
+// where the screen shows nothing -- one track, a book, a stream.
 bool player_queue_position(int *position, int *count);
 
 // ---------------------------------------------------------------------------
@@ -249,8 +249,8 @@ void player_mode_changed(void);
 const lyrics_t *player_current_lyrics(void);
 void player_lyrics_search(void);
 
-// Whether the loaded track is a file on the card: not a stream, a podcast, an
-// audiobook or a renderer's.
+// Whether the loaded track is a file on the card: not a stream, a podcast or an
+// audiobook.
 bool player_playing_local_file(void);
 void player_open_more_menu(lv_obj_t *anchor);
 

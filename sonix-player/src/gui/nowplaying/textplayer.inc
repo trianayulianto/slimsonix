@@ -429,7 +429,7 @@ static void tnp_sync_next(void) {
 	unsigned rev = playlist_revision();
 	int at = playlist_current_index();
 	int mode = (int)playlist_get_mode();
-	bool none = live_mode || audiobook_mode || podcast_mode || dlna_owns_playback();
+	bool none = live_mode || audiobook_mode || podcast_mode;
 	if (none) {
 		at = -1;
 	}

@@ -47,7 +47,7 @@
 // Threading. One worker thread owns every socket and never blocks on the
 // database for long. The player's state reaches it through sonixlink_publish()
 // and the phone's commands leave through sonixlink_take_command(), pumped by
-// the interface -- the same shape dlna.c uses.
+// the interface.
 
 #define SONIXLINK_TEXT_MAX 256
 #define SONIXLINK_PATH_MAX 512
@@ -106,7 +106,7 @@ typedef struct {
 
 	// The "4/12" the player's own now-playing screen shows, as it shows it:
 	// the place in the deal under shuffle, nothing (0) for a single track, a
-	// book, a phone's DLNA stream, a radio outside a list.
+	// book, a radio outside a list.
 	int display_position;
 	int display_count;
 

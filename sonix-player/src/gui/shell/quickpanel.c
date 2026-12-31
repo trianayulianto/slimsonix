@@ -19,7 +19,6 @@
 #include "src/gui/shell/powermenu.h"
 #include "src/gui/shell/scrolltext.h"
 #include "src/gui/streaming/podcastpage.h"
-#include "src/gui/wireless/dlna.h"
 #include "src/gui/wireless/sonixlink.h"
 #include "src/gui/wireless/wifitransfer.h"
 #include "src/gui/shell/theme.h"
@@ -54,7 +53,6 @@
 #include "src/system/streaming/ytmsync.h"
 #include "src/system/streaming/tidalsync.h"
 #include "src/system/streaming/radio.h"
-#include "src/system/remote/dlna.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/net/wifi.h"
 #include "src/gui/shell/dotglyph.h"
@@ -131,7 +129,6 @@ static lv_obj_t *fade_btn, *gain_btn;
 static lv_obj_t *lineout_btn;
 static lv_obj_t *sonixlink_btn;
 static lv_obj_t *peq_btn;
-static lv_obj_t *dlna_btn;
 static lv_obj_t *sleep_music_btn;
 static lv_obj_t *sleep_audiobook_btn;
 static lv_obj_t *sleep_podcast_btn;
@@ -169,7 +166,6 @@ static const char *const button_key[QP_BTN_COUNT] = {
 	[QP_BTN_LINEOUT] = "lineout",
 	[QP_BTN_SONIXLINK] = "sonixlink",
 	[QP_BTN_PEQ] = "peq",
-	[QP_BTN_DLNA] = "dlna",
 	[QP_BTN_SLEEP_MUSIC] = "sleep_music",
 	[QP_BTN_SLEEP_AUDIOBOOK] = "sleep_audiobook",
 	[QP_BTN_SLEEP_PODCAST] = "sleep_podcast",
@@ -192,7 +188,6 @@ static const char *const button_tag[QP_BTN_COUNT] = {
 	[QP_BTN_LINEOUT] = "quickpanel_line_out",
 	[QP_BTN_SONIXLINK] = "sonixlink",
 	[QP_BTN_PEQ] = "peq",
-	[QP_BTN_DLNA] = "dlna",
 	[QP_BTN_SLEEP_MUSIC] = "quickpanel_sleep_music",
 	[QP_BTN_SLEEP_AUDIOBOOK] = "quickpanel_sleep_audiobook",
 	[QP_BTN_SLEEP_PODCAST] = "quickpanel_sleep_podcast",
@@ -1192,11 +1187,11 @@ static void order_load(void) {
 			continue;
 		}
 		// Crossfade, which the migration below is taking out on purpose, and the
-		// buttons that arrive into a panel already holding eight: DLNA, the three
-		// sleep timers, Wi-Fi transfer and gapless. Appending them would change a
+		// buttons that arrive into a panel already holding eight: the three sleep
+		// timers, Wi-Fi transfer and gapless. Appending them would change a
 		// panel nobody asked to change, so they wait among the unused ones, where
 		// the settings page shows them.
-		bool waits = i == QP_BTN_DLNA || i == QP_BTN_SLEEP_MUSIC || i == QP_BTN_SLEEP_AUDIOBOOK ||
+		bool waits = i == QP_BTN_SLEEP_MUSIC || i == QP_BTN_SLEEP_AUDIOBOOK ||
 					 i == QP_BTN_SLEEP_PODCAST || i == QP_BTN_WIFI_TRANSFER || i == QP_BTN_GAPLESS ||
 					 i == QP_BTN_ROCKBOX || i == QP_BTN_BIT_PERFECT;
 		if ((saved_version < 2 && i == QP_BTN_FADE) || waits) {
@@ -1319,8 +1314,6 @@ static lv_obj_t *button_widget(quickpanel_button_t which) {
 		return sonixlink_btn;
 	case QP_BTN_PEQ:
 		return peq_btn;
-	case QP_BTN_DLNA:
-		return dlna_btn;
 	case QP_BTN_SLEEP_MUSIC:
 		return sleep_music_btn;
 	case QP_BTN_SLEEP_AUDIOBOOK:
@@ -1542,8 +1535,6 @@ const lv_image_dsc_t *quickpanel_button_icon(quickpanel_button_t button) {
 		return &icon_sonixlink_quick;
 	case QP_BTN_PEQ:
 		return &icon_peq_quick;
-	case QP_BTN_DLNA:
-		return &icon_dlna_quick;
 	case QP_BTN_SLEEP_MUSIC:
 		return &icon_sleep_music_quick;
 	case QP_BTN_SLEEP_AUDIOBOOK:
@@ -1651,7 +1642,6 @@ static void refresh_audio_buttons(void) {
 	circle_button_set_on(bt_btn, bluetooth_get_enabled());
 	circle_button_set_on(fade_btn, musicsettings_fade_enabled());
 	circle_button_set_on(sonixlink_btn, sonixlink_get_enabled());
-	circle_button_set_on(dlna_btn, dlna_get_enabled());
 	circle_button_set_on(peq_btn, peq_get_enabled());
 	circle_button_set_on(sleep_music_btn, sleep_timer_armed(SLEEPTIMER_MUSIC));
 	circle_button_set_on(sleep_audiobook_btn, sleep_timer_armed(SLEEPTIMER_AUDIOBOOK));
@@ -2005,31 +1995,6 @@ static void sleep_page_cb(lv_event_t *e) {
 					   : kind == SLEEPTIMER_AUDIOBOOK ? audiobooksettings_screen
 													  : podcastpage_settings_screen();
 	open_page(screen);
-}
-
-// DLNA, the third of the same family: a phone pushes music at the player over
-// the network, so without one there is nothing to push it from.
-static void dlna_clicked_cb(lv_event_t *e) {
-	(void)e;
-	if (long_press_consumed) {
-		long_press_consumed = false;
-		return;
-	}
-
-	bool want = !dlna_get_enabled();
-
-	if (want) {
-		if (!dlna_available()) {
-			gui_notify_popup("dlna_unavailable");
-			return;
-		}
-		if (network_needed("quickpanel_dlna_only_works_over_wi_fi")) {
-			return;
-		}
-	}
-
-	dlna_set_enabled(want);
-	toggled();
 }
 
 // Wi-Fi transfer. The server lives only as long as its page is open (see
@@ -2419,7 +2384,7 @@ static void pod_drop_cover(void) {
 
 static bool pod_is_connectivity(quickpanel_button_t b) {
 	return b == QP_BTN_WIFI || b == QP_BTN_BLUETOOTH || b == QP_BTN_SONIXLINK ||
-		   b == QP_BTN_DLNA || b == QP_BTN_WIFI_TRANSFER;
+		   b == QP_BTN_WIFI_TRANSFER;
 }
 
 static const lv_image_dsc_t *pod_live_icon(quickpanel_button_t b) {
@@ -2545,9 +2510,6 @@ static void pod_refresh_controls(void) {
 			break;
 		case QP_BTN_SONIXLINK:
 			on = sonixlink_get_enabled();
-			break;
-		case QP_BTN_DLNA:
-			on = dlna_get_enabled();
 			break;
 		case QP_BTN_WIFI_TRANSFER:
 			on = wifitransfer_get_enabled();
@@ -2920,9 +2882,6 @@ static void pod_create_all_buttons(lv_obj_t *home, int size) {
 
 	lv_obj_add_event_cb(pod_btns[QP_BTN_PEQ], peq_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(pod_btns[QP_BTN_PEQ], open_page_cb, LV_EVENT_LONG_PRESSED, peqpage_screen());
-
-	lv_obj_add_event_cb(pod_btns[QP_BTN_DLNA], dlna_clicked_cb, LV_EVENT_CLICKED, NULL);
-	lv_obj_add_event_cb(pod_btns[QP_BTN_DLNA], open_page_cb, LV_EVENT_LONG_PRESSED, dlna_screen);
 
 	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_MUSIC], sleep_music_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_MUSIC], sleep_page_cb, LV_EVENT_LONG_PRESSED,
@@ -3482,10 +3441,6 @@ void quickpanel_init(gui_config_t *cfg) {
 	peq_btn = make_circle_button(row, &icon_peq_quick);
 	lv_obj_add_event_cb(peq_btn, peq_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(peq_btn, open_page_cb, LV_EVENT_LONG_PRESSED, peqpage_screen());
-
-	dlna_btn = make_circle_button(row, &icon_dlna_quick);
-	lv_obj_add_event_cb(dlna_btn, dlna_clicked_cb, LV_EVENT_CLICKED, NULL);
-	lv_obj_add_event_cb(dlna_btn, open_page_cb, LV_EVENT_LONG_PRESSED, dlna_screen);
 
 	// Each of the three opens, on a long press, the page of its own kind of
 	// listening, where its length is chosen.

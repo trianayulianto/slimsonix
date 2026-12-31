@@ -59,7 +59,6 @@
 #include "src/system/streaming/qobuz.h"
 #include "src/system/streaming/subsonic.h"
 #include "src/system/streaming/tidal.h"
-#include "src/system/remote/dlna.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
 #include "src/system/streaming/qobuzcache.h"
@@ -2874,8 +2873,6 @@ int main(int argc, char **argv) {
 #endif
 	podcastsubs_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	podcaststate_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-	// And where a track arriving over DLNA lands: same card, same reason.
-	dlna_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// Rows pointing into the stream caches are dropped once at boot: a cache
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.

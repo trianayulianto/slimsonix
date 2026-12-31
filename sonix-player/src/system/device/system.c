@@ -35,7 +35,6 @@
 #include "src/system/playback/device_state.h"
 #include "src/system/library/audiobookdb.h"
 #include "src/system/audio/eq.h"
-#include "src/system/remote/dlna.h"
 #include "src/system/input/hookclicks.h"
 #include "src/system/input/keymap.h"
 #include "src/system/core/panel.h"
@@ -976,7 +975,6 @@ static void card_databases_attach(const char *root) {
 	podcastsubs_set_root(root);
 	podcaststate_set_root(root);
 	abs_cover_set_root(root); // §9.3: the cover cache reattaches with the card
-	dlna_set_root(root);
 
 	// The log, from the setting rather than from a remembered flag: a flag does
 	// not survive two remove events, and a failed reopen consumes it for good.
@@ -1994,15 +1992,15 @@ static double seek_seconds(bool forward) {
 //
 // With the skip mode set to "seek" (keymap.h), a skip gesture moves inside the
 // track instead of changing it, and holding play rewinds. The mode belongs to
-// the local transport alone: in Bluetooth receiver mode or while DLNA owns
-// playback the skip keys mean the phone or the cast, so the mode is off there.
+// the local transport alone: in Bluetooth receiver mode the skip keys mean the
+// phone, so the mode is off there.
 // ---------------------------------------------------------------------------
 
 // Whether Seek mode is in force right now: the setting is on AND the skip keys
-// belong to this player rather than a receiver session or a DLNA cast.
+// belong to this player rather than a receiver session.
 static bool skip_mode_seek(void) {
 	return keymap_skip_mode() == SEEK_SKIP_SEEK &&
-		   seekpolicy_skip_mode_applies(btreceiver_is_active(), dlna_owns_playback());
+		   seekpolicy_skip_mode_applies(btreceiver_is_active());
 }
 
 // Whether this button, pressed now, is a seek key. Next and previous always
@@ -2041,12 +2039,11 @@ static bool seek_direction_forward(keymap_button_t button) {
 
 // Whether a hold may scrub the local transport at all. gui_seek_allowed() covers
 // the modes that hold the output for something else (USB DAC, Wi-Fi transfer,
-// metronome); the policy covers receiver and DLNA ownership. Checked on every
-// step, in Track mode too, so a hold never scrubs while a phone or a cast is
-// the thing actually playing.
+// metronome); the policy covers receiver mode. Checked on every step, in Track
+// mode too, so a hold never scrubs while a phone is the thing actually playing.
 static bool local_seek_allowed(void) {
 	return gui_seek_allowed() &&
-		   seekpolicy_skip_mode_applies(btreceiver_is_active(), dlna_owns_playback());
+		   seekpolicy_skip_mode_applies(btreceiver_is_active());
 }
 
 static bool mapped_action_seeks(keymap_button_t button) {
@@ -2059,7 +2056,7 @@ static bool mapped_action_seeks(keymap_button_t button) {
 // and the seek itself happens when the button is let go (device_state.h).
 // Refuses on anything with no position to move along -- a live radio stream has
 // neither a length nor a point to come back to -- and on anything that is not
-// this player's to move (receiver mode, DLNA, a held output).
+// this player's to move (receiver mode, a held output).
 static bool seek_step(keymap_button_t button) {
 	bool forward;
 	if (skip_mode_seek() && seek_key_action(button)) {
@@ -2077,8 +2074,8 @@ static bool seek_step(keymap_button_t button) {
 	}
 
 	// A hold never scrubs while the output belongs to something else, in Track
-	// mode too: in receiver mode or while DLNA owns playback the skip keys
-	// reach the phone or the cast, not this player.
+	// mode too: in receiver mode the skip keys reach the phone, not this
+	// player.
 	if (!local_seek_allowed()) {
 		return false;
 	}
@@ -2601,7 +2598,7 @@ static void *input_thread_func(void *arg) {
 				} else {
 					printf("input: %s headset hold %d ignored\n", node, ev.code);
 				}
-				// A refusal (live stream, stopped, no length, receiver/DLNA)
+				// A refusal (live stream, stopped, no length, receiver mode)
 				// leaves the flags clear, so the release does nothing at all.
 				continue;
 			}

@@ -3,7 +3,6 @@
 #include "lvgl/lvgl.h"
 
 #include "src/gui/bluetooth/btsettings.h"
-#include "src/gui/wireless/dlna.h"
 #include "src/gui/shell/gridpage.h"
 #include "src/gui/wireless/sonixlink.h"
 #include "src/gui/shell/icons.h"
@@ -19,7 +18,6 @@ void wireless_init(gui_config_t *cfg) {
 		{"bluetooth", &icon_menu_bluetooth, &btsettings_screen, NULL},
 		{"transfer", &icon_menu_wifi_transfer, &wifitransfer_screen, NULL},
 		{"sonixlink", &icon_menu_sonixlink, &sonixlink_screen, NULL},
-		{"dlna", &icon_menu_dlna, &dlna_screen, NULL},
 	};
 
 	// Two columns and three rows' worth of tile, like the Music section, so a

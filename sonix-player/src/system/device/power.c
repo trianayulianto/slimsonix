@@ -25,7 +25,6 @@
 #include "src/system/device/clock.h"
 #include "src/system/playback/device_state.h"
 #include "src/system/playback/sleeptimer.h"
-#include "src/system/remote/dlna.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/streaming/abs_download.h"
 #include "src/system/streaming/qobuzcache.h"
@@ -661,8 +660,8 @@ static bool streaming_playback_active(void) {
 	return qobuzcache_owns(path) || tidalcache_owns(path) || ytmcache_owns(path) || podcastcache_owns(path);
 }
 
-// Whether the network is the point rather than an idle drain: a DLNA
-// server waiting to be found, a browser halfway through an upload, a station
+// Whether the network is the point rather than an idle drain: SonixLink
+// waiting to be found, a browser halfway through an upload, a station
 // streaming, a Qobuz/Tidal/podcast/Subsonic fetch or a Last.fm request in
 // flight.
 //
@@ -675,7 +674,7 @@ static bool wifi_in_use(void) {
 	// under wpa_supplicant mid-association leaves the driver to sort out a
 	// teardown it did not expect.
 	return wifi_busy() || wifi_scan_running() || streaming_playback_active() ||
-		   dlna_get_enabled() || sonixlink_get_enabled() ||
+		   sonixlink_get_enabled() ||
 		   wifitransfer_get_enabled() || qobuzcache_downloading_id() > 0 ||
 		   qobuzcache_network_wanted() || tidalcache_downloading_id() > 0 || tidalcache_network_wanted() ||
 		   ytmcache_downloading_id() > 0 || ytmcache_network_wanted() ||
@@ -721,7 +720,7 @@ static bool bluetooth_in_use(void) {
 // list as "the radio has to stay up".
 //
 // A pair of headphones merely connected is not on it: a silent link is exactly
-// the state the shutdown timer exists for. Nor is a DLNA server
+// the state the shutdown timer exists for. Nor is SonixLink
 // switched on but idle -- that holds the Wi-Fi radio (see wifi_in_use) without
 // holding the device awake, and counting it here would let one forgotten
 // toggle disable the automatic shutdown for good.
@@ -735,7 +734,7 @@ static bool player_is_busy(bool playing, uint32_t input_idle) {
 		   usbdac_is_active() ||				   // a computer feeding the DAC
 		   usb_storage_active() ||				   // the card exported over USB
 		   library_scan_running() ||			   // a scan, which is also writing to the card
-		   audiobookdb_scan_running() || wifitransfer_running() || dlna_running() ||
+		   audiobookdb_scan_running() || wifitransfer_running() ||
 		   sonixlink_is_connected() || // a phone driving the player, not a switch left on
 		   qobuzcache_downloading_id() > 0 || tidalcache_downloading_id() > 0 || ytmcache_downloading_id() > 0 ||
 		   podcastcache_downloading_id() > 0 || subsoniccache_fetching() ||
@@ -1271,7 +1270,6 @@ void power_shutdown(void) {
 	tidalcache_clear_on_exit();
 	ytmcache_clear_on_exit();
 	podcastcache_clear_on_exit();
-	dlna_clear_on_exit();
 
 	// Dark the panel first: `poweroff` goes through init's shutdown hooks,
 	// which it must -- the raw syscall with USB attached leaves the PMIC to

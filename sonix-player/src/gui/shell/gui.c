@@ -35,7 +35,6 @@
 #include "src/gui/settings/cardpage.h"
 #include "src/gui/settings/language.h"
 #include "src/gui/library/libraryscan.h"
-#include "src/gui/wireless/dlna.h"
 #include "src/gui/wireless/sonixlink.h"
 #include "src/gui/shell/lowbattery.h"
 #include "src/gui/shell/main_menu.h"
@@ -494,7 +493,7 @@ static void modal_init(gui_config_t *cfg) {
 
 // The output belongs to something other than local playback, so a scrub would
 // move a position nobody is going to hear. The input thread asks this before it
-// starts one; receiver and DLNA ownership are its own checks.
+// starts one; Bluetooth receiver mode is its own check.
 bool gui_seek_allowed(void) {
 	return !usbdac_is_active() && !wifitransfer_running() && !metronome_running();
 }
@@ -654,7 +653,6 @@ void gui_init(gui_config_t *cfg) {
 	btreceiverpage_screen = lv_obj_create(NULL);
 	airpodspage_screen = lv_obj_create(NULL);
 	wifitransfer_screen = lv_obj_create(NULL);
-	dlna_screen = lv_obj_create(NULL);
 	sonixlink_screen = lv_obj_create(NULL);
 	morepage_screen = lv_obj_create(NULL);
 	filespage_screen = lv_obj_create(NULL);
@@ -688,8 +686,7 @@ void gui_init(gui_config_t *cfg) {
 	// page to open on a long press.
 	wifisettings_init(cfg); labels_settle();
 	wifitransfer_page_init(cfg); labels_settle(); // after wifisettings: its "no Wi-Fi" row points there
-	dlna_page_init(cfg); labels_settle();		 // likewise: its "no Wi-Fi" row points there too
-	sonixlink_page_init(cfg); labels_settle();	 // likewise
+	sonixlink_page_init(cfg); labels_settle();	 // likewise: its "no Wi-Fi" row points there too
 	airpodspage_init(cfg); labels_settle();		 // before btaudio: its AirPods row points at this page
 	btaudio_init(cfg); labels_settle();			 // before btsettings: its gear points at this page
 	btreceiverpage_init(cfg); labels_settle();	 // likewise, for the button beside the gear
@@ -784,7 +781,7 @@ void gui_init(gui_config_t *cfg) {
 		wifisettings_screen,
 		btsettings_screen, btaudio_screen,	 airpodspage_screen, streaming_screen,
 		radiopage_screen,  radiolist_screen, radiosearch_screen,
-		dlna_screen,	   sonixlink_screen,	 morepage_screen,	  metronomepage_screen,
+		sonixlink_screen,	 morepage_screen,	  metronomepage_screen,
 	};
 	for (size_t i = 0; i < sizeof(back_swipe_screens) / sizeof(back_swipe_screens[0]); i++) {
 		switcher_attach_back_gesture(back_swipe_screens[i]);

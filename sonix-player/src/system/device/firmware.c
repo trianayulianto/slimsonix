@@ -16,7 +16,6 @@
 #include "src/system/streaming/podcastcache.h"
 #include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
-#include "src/system/remote/dlna.h"
 #include "src/system/device/power.h"
 #include "src/system/device/sysinfo.h"
 #include "src/system/device/system.h"
@@ -123,7 +122,6 @@ void firmware_update_start(void) {
 	tidalcache_clear_on_exit();
 	ytmcache_clear_on_exit();
 	podcastcache_clear_on_exit();
-	dlna_clear_on_exit();
 
 	// The clock goes into the RTC on the way out, like every other exit path
 	// -- recovery reboots the device a second time when it is done, and the

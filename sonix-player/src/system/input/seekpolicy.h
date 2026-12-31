@@ -20,9 +20,9 @@ int seekpolicy_clamp_step(int seconds);
 seek_skip_mode_t seekpolicy_mode_from_name(const char *name);
 const char *seekpolicy_mode_name(seek_skip_mode_t mode);
 
-// Skip gestures belong to the player alone: a receiver session or a DLNA cast
-// is playing the music, so the skip keys must not also jump the local player.
-bool seekpolicy_skip_mode_applies(bool receiver_active, bool dlna_owns_playback);
+// Skip gestures belong to the player alone: in a receiver session the phone is
+// playing the music, so the skip keys must not also jump the local player.
+bool seekpolicy_skip_mode_applies(bool receiver_active);
 
 // The direction is crossed: the shipped earpods driver counts presses, so one
 // press is FF and two presses are REW, while the player convention is that a

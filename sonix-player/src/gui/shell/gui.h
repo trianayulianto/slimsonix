@@ -111,7 +111,7 @@ void gui_notify_key(gui_key_t key);
 
 // Whether a held skip key may seek right now. The input thread calls this
 // before starting a scrub: it covers only the modes that hold the output (USB
-// DAC, Wi-Fi transfer, metronome), not receiver/DLNA ownership, which is
+// DAC, Wi-Fi transfer, metronome), not Bluetooth receiver mode, which is
 // checked separately.
 bool gui_seek_allowed(void);
 

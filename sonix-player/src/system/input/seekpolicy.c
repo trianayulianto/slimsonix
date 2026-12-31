@@ -16,9 +16,7 @@ const char *seekpolicy_mode_name(seek_skip_mode_t mode) {
 	return mode == SEEK_SKIP_SEEK ? "seek" : "track";
 }
 
-bool seekpolicy_skip_mode_applies(bool receiver_active, bool dlna_owns_playback) {
-	return !receiver_active && !dlna_owns_playback;
-}
+bool seekpolicy_skip_mode_applies(bool receiver_active) { return !receiver_active; }
 
 bool seekpolicy_headset_forward(int code) { return code == KEY_REWIND; }
 

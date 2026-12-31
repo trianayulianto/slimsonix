@@ -64,7 +64,7 @@ int sysserver_request_timeout(const char *command, char *reply, size_t reply_siz
 // system(), so anything a user typed reaches a shell. Read out of the daemon's
 // own format strings:
 //
-//     dmrd  -f "%s" &                        the DLNA name, inside real quotes
+//     dmrd  -f "%s" &                        a renderer's name, inside real quotes
 //     /usr/bin/shairport_on.sh <name>        the AirPlay name, bare
 //     wpa_cli -i %s set_network %s ssid \"%s\"   a network name, inside quotes
 //                                                that are LITERAL, not quoting

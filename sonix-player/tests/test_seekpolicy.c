@@ -18,9 +18,8 @@ int main(void) {
     EXPECT(seekpolicy_mode_from_name(NULL) == SEEK_SKIP_TRACK);
     EXPECT(seekpolicy_mode_name(SEEK_SKIP_SEEK)[0] == 's');
 
-    EXPECT(seekpolicy_skip_mode_applies(false, false));
-    EXPECT(!seekpolicy_skip_mode_applies(true, false));
-    EXPECT(!seekpolicy_skip_mode_applies(false, true));
+    EXPECT(seekpolicy_skip_mode_applies(false));
+    EXPECT(!seekpolicy_skip_mode_applies(true));
 
     /* The shipped earpods driver emits FF for a plain hold and REW for
        click-then-hold; the player convention is plain hold = rewind. */

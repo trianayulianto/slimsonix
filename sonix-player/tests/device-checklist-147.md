@@ -21,7 +21,6 @@ the `sonix_player.log` lines around each gesture. Tick nothing that was not run.
 - [ ] Hold play on R1: rewinds; no play/pause toggle.
 - [ ] Seek step 10/30/60 changes the step size.
 - [ ] Bluetooth receiver mode: next/previous still reach the phone; no local scrub.
-- [ ] DLNA active: next/previous ask the phone; no local scrub.
 
 ## Wired headset
 
