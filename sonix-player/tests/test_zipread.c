@@ -1,6 +1,6 @@
 // Host test for the ZIP reader and the arena it fills (system/core/zipread.c,
-// arena.c): stored and deflated members, UTF-8 names, damaged archives, and an
-// arena the kernel gives no memory to. The self-updater opens its package with
+// arena.c): the directory of stored and deflated members, UTF-8 names, damaged archives,
+// and an arena the kernel gives no memory to. The self-updater opens its package with
 // these. mmap() is wrapped at link time so that the last case can be produced.
 
 #include <stdint.h>
@@ -36,7 +36,8 @@ void *__wrap_mmap(void *addr, size_t len, int prot, int flags, int fd, off_t off
 	return __real_mmap(addr, len, prot, flags, fd, off);
 }
 
-// PHRASE repeated PHRASES times, as a raw deflate stream.
+// PHRASE repeated PHRASES times, as a raw deflate stream. The reader hands it on
+// packed; the updater inflates it.
 #define PHRASE "The quick brown fox. "
 #define PHRASES 40
 static const uint8_t DEFLATED[] = {
@@ -124,7 +125,6 @@ int main(void) {
 	};
 	zipread_t zip;
 	arena_t arena;
-	uint32_t size = 0;
 
 	// The folder entry and the method nothing here can unpack are left out.
 	build(good, 4);
@@ -133,38 +133,15 @@ int main(void) {
 	CHECK(strcmp(zipread_name(&zip, 0), "sonix.sh") == 0);
 	CHECK(strcmp(zipread_name(&zip, 1), UTF8_NAME) == 0);
 	CHECK(zipread_name(&zip, 2) == NULL);
-	CHECK(zipread_find(&zip, "odd.bz2") == -1);
-	CHECK(zipread_find(&zip, "sonix/") == -1);
+	CHECK(zip.entries[0].method == 0 && zip.entries[0].comp_size == 10 && zip.entries[0].uncomp_size == 10);
+	CHECK(zip.entries[1].method == 8 && zip.entries[1].comp_size == sizeof(DEFLATED) &&
+		  zip.entries[1].uncomp_size == text_len);
 	CHECK(zip.entries[1].crc32 == 0xCAFE0002u);
-
-	// Stored: the data starts after the local header's own extra field.
-	char *stored = zipread_extract(&zip, zipread_find(&zip, "sonix.sh"), &arena, 1000, &size);
-	CHECK(stored && size == 10 && strcmp(stored, "#!/bin/sh\n") == 0);
-
-	// Deflated, found by a UTF-8 name.
-	int utf8 = zipread_find(&zip, UTF8_NAME);
-	CHECK(utf8 == 1 && zipread_size(&zip, utf8) == text_len);
-	char *text = zipread_extract(&zip, utf8, &arena, text_len, &size);
-	CHECK(text && size == text_len && strlen(text) == text_len);
-	for (int i = 0; text && i < PHRASES; i++) {
-		CHECK(memcmp(text + (size_t)i * (sizeof(PHRASE) - 1), PHRASE, sizeof(PHRASE) - 1) == 0);
+	// Each entry points at its member's own local header.
+	for (uint32_t i = 0; i < zip.count; i++) {
+		CHECK(memcmp(image + zip.entries[i].local_offset, "PK\x03\x04", 4) == 0);
 	}
-
-	// Over the caller's limit, and an index that is not there.
-	CHECK(zipread_extract(&zip, utf8, &arena, text_len - 1, &size) == NULL && size == 0);
-	CHECK(zipread_extract(&zip, -1, &arena, 1000, NULL) == NULL);
-	CHECK(zipread_extract(&zip, 2, &arena, 1000, NULL) == NULL);
-
-	// No memory for the member: refused, and the archive stays usable.
-	maps_left = 0;
-	arena_t empty;
-	arena_init(&empty, "empty", 4096);
-	CHECK(zipread_extract(&zip, utf8, &empty, text_len, NULL) == NULL);
-	maps_left = -1;
-	CHECK(zipread_extract(&zip, utf8, &empty, text_len, NULL) != NULL);
-	CHECK(arena_bytes(&empty) > 0);
-	arena_destroy(&empty);
-	CHECK(arena_bytes(&empty) == 0);
+	CHECK(arena.mapped > 0);
 	zipread_close(&zip);
 	CHECK(zip.count == 0 && zip.file == NULL);
 	arena_destroy(&arena);
@@ -195,27 +172,6 @@ int main(void) {
 	CHECK(!open_image(&zip, &arena, 0));
 	arena_destroy(&arena);
 	CHECK(!zipread_open(&zip, "/nonexistent/x.zip", &arena));
-
-	// A damaged deflate stream, and a local header that is not one: the
-	// directory still opens, the member does not.
-	build(good, 4);
-	uint8_t *data = NULL;
-	for (size_t i = 0; i + sizeof(DEFLATED) <= image_len; i++) {
-		if (memcmp(image + i, DEFLATED, sizeof(DEFLATED)) == 0) {
-			data = image + i;
-			break;
-		}
-	}
-	CHECK(data != NULL);
-	if (data) {
-		data[0] = 0x07; // a block type that does not exist
-	}
-	image[0] ^= 0xFF;
-	CHECK(open_image(&zip, &arena, image_len));
-	CHECK(zipread_extract(&zip, 0, &arena, 1000, NULL) == NULL);
-	CHECK(zipread_extract(&zip, 1, &arena, text_len, NULL) == NULL);
-	zipread_close(&zip);
-	arena_destroy(&arena);
 
 	unlink(path);
 	if (failures) {

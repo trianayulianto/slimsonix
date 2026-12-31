@@ -77,46 +77,6 @@ static const char *safe_command(const char *command, char *out, size_t out_size)
 	return out;
 }
 
-// Copies `text`, putting '_' wherever a character would not survive the shell
-// the daemon runs its command in. See sysserver.h for which shell, and why a
-// name is repaired where a network name is refused.
-static bool sanitise(const char *text, char *out, size_t out_size, const char *unsafe) {
-	bool changed = false;
-	size_t at = 0;
-
-	if (!out || out_size == 0) {
-		return false;
-	}
-	for (const char *p = text ? text : ""; *p && at + 1 < out_size; p++) {
-		unsigned char c = (unsigned char)*p;
-		// Control characters go too: a newline in the middle of a command line
-		// is a second command.
-		if (c < ' ' || strchr(unsafe, c) != NULL) {
-			out[at++] = '_';
-			changed = true;
-		} else {
-			out[at++] = (char)c;
-		}
-	}
-	out[at] = '\0';
-	return changed;
-}
-
-// Inside real double quotes the shell still reads four things: the closing
-// quote, a backslash, a dollar (expansion) and a backtick (substitution).
-// Everything else -- spaces, #, ;, & -- is already just text there.
-bool sysserver_safe_quoted(const char *text, char *out, size_t out_size) {
-	return sanitise(text, out, out_size, "\"\\$`");
-}
-
-// Bare, nothing is text: whitespace splits the argument, # opens a comment,
-// and a semicolon or a backtick would run as a command of its own, as root.
-bool sysserver_safe_bare(const char *text, char *out, size_t out_size) {
-	return sanitise(text, out, out_size, "\"\\$`;&|<>()'*?[]{}#~! \t");
-}
-
-static int g_timeout_ms = SYSSERVER_TIMEOUT_MS;
-
 static int sysserver_connect(void) {
 	int fd = socket(AF_UNIX, SOCK_STREAM, 0);
 	if (fd < 0) {
@@ -142,7 +102,7 @@ static int sysserver_connect(void) {
 	}
 
 	// Never block the startup path on a daemon that may be wedged.
-	struct timeval tv = {.tv_sec = g_timeout_ms / 1000, .tv_usec = (g_timeout_ms % 1000) * 1000};
+	struct timeval tv = {.tv_sec = SYSSERVER_TIMEOUT_MS / 1000, .tv_usec = (SYSSERVER_TIMEOUT_MS % 1000) * 1000};
 	setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
 	setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
@@ -160,15 +120,6 @@ bool sysserver_available(void) {
 	}
 	close(fd);
 	return true;
-}
-
-// sysserver_request() with a socket timeout other than the default, which is
-// restored afterwards.
-int sysserver_request_timeout(const char *command, char *reply, size_t reply_size, int timeout_ms) {
-	g_timeout_ms = timeout_ms > 0 ? timeout_ms : SYSSERVER_TIMEOUT_MS;
-	int rc = sysserver_request(command, reply, reply_size);
-	g_timeout_ms = SYSSERVER_TIMEOUT_MS;
-	return rc;
 }
 
 int sysserver_request(const char *command, char *reply, size_t reply_size) {

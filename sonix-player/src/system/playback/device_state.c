@@ -310,13 +310,6 @@ void device_state_reread_tags(void) {
 	free(fresh);
 }
 
-const song_metadata_t *device_state_loaded_metadata(const char **file_out) {
-	if (file_out) {
-		*file_out = current_metadata_file;
-	}
-	return &current_metadata;
-}
-
 static void playlist_resync_to_current(void);
 
 // ---------------------------------------------------------------------------

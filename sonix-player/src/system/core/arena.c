@@ -112,23 +112,6 @@ void *arena_calloc(arena_t *a, size_t count, size_t size) {
 	return out;
 }
 
-char *arena_strndup(arena_t *a, const char *text, size_t len) {
-	if (!text) {
-		return NULL;
-	}
-	char *out = arena_alloc(a, len + 1u);
-	if (!out) {
-		return NULL;
-	}
-	memcpy(out, text, len);
-	out[len] = '\0';
-	return out;
-}
-
-char *arena_strdup(arena_t *a, const char *text) {
-	return text ? arena_strndup(a, text, strlen(text)) : NULL;
-}
-
 void arena_destroy(arena_t *a) {
 	arena_block_t *block = a->first;
 	while (block) {
@@ -148,5 +131,3 @@ void arena_destroy(arena_t *a) {
 	a->first_block = first;
 	a->block_size = first;
 }
-
-size_t arena_bytes(const arena_t *a) { return a->mapped; }

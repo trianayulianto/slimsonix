@@ -3,13 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-// The inflate the player already has. It is compiled into png_scaled.c, which
-// includes miniz's tinfl_impl.inc to decode the PNG covers; the symbols are
-// global, so this file declares what it needs and links against that one copy.
-// Including the .inc again here would be a second inflate in the binary and a
-// duplicate-symbol error at the link.
-#include "src/system/image/miniz/miniz_tinfl.h"
-
 // The end-of-central-directory record, and how far back from the end of the
 // file it may sit. It is 22 bytes plus a comment of up to 64 KB; most files
 // have none, but reading the last 66 KB costs one seek and removes the question.
@@ -19,8 +12,6 @@
 
 #define CDH_SIGNATURE 0x02014b50u
 #define CDH_MIN 46u
-#define LFH_SIGNATURE 0x04034b50u
-#define LFH_MIN 30u
 
 // What this refuses to open at all: the numbers exist so that a damaged file
 // cannot ask for an arena the size of the card.
@@ -193,90 +184,4 @@ const char *zipread_name(const zipread_t *zip, uint32_t index) {
 		return NULL;
 	}
 	return zip->names + zip->entries[index].name_offset;
-}
-
-int zipread_find(const zipread_t *zip, const char *name) {
-	if (!name || !zip->count) {
-		return -1;
-	}
-	for (uint32_t i = 0; i < zip->count; i++) {
-		if (strcmp(zip->names + zip->entries[i].name_offset, name) == 0) {
-			return (int)i;
-		}
-	}
-	return -1;
-}
-
-uint32_t zipread_size(const zipread_t *zip, int index) {
-	if (index < 0 || (uint32_t)index >= zip->count) {
-		return 0;
-	}
-	return zip->entries[index].uncomp_size;
-}
-
-void *zipread_extract(const zipread_t *zip, int index, arena_t *arena, uint32_t limit, uint32_t *size_out) {
-	if (size_out) {
-		*size_out = 0;
-	}
-	if (index < 0 || (uint32_t)index >= zip->count || !zip->file) {
-		return NULL;
-	}
-	const zipread_entry_t *e = &zip->entries[index];
-	if (e->uncomp_size > limit) {
-		return NULL; // bigger than the caller is willing to hold
-	}
-
-	// The local header repeats the name and the extra field, and its lengths
-	// are the ones that count: some writers put a different extra field here
-	// than in the directory, so the data does not start where the directory's
-	// lengths would say.
-	uint8_t local[LFH_MIN];
-	if (!read_at(zip->file, (long)e->local_offset, local, sizeof(local)) || read32(local) != LFH_SIGNATURE) {
-		return NULL;
-	}
-	long data_at = (long)e->local_offset + (long)LFH_MIN + read16(local + 26) + read16(local + 28);
-
-	// Room for a NUL after the data: every caller of this either parses text or
-	// hands the bytes to an image decoder, and the first is much easier when
-	// the buffer is already a C string.
-	uint8_t *out = arena_alloc(arena, (size_t)e->uncomp_size + 1u);
-	if (!out) {
-		return NULL;
-	}
-
-	if (e->method == 0) {
-		if (e->comp_size != e->uncomp_size || !read_at(zip->file, data_at, out, e->uncomp_size)) {
-			return NULL;
-		}
-	} else {
-		// The compressed bytes are read into a plain malloc and freed before
-		// this returns. They are the one thing here that does not belong to the
-		// caller: keeping them in the arena would hold the compressed copy for as
-		// long as the decompressed one.
-		uint8_t *packed = malloc(e->comp_size ? e->comp_size : 1u);
-		if (!packed) {
-			return NULL;
-		}
-		if (!read_at(zip->file, data_at, packed, e->comp_size)) {
-			free(packed);
-			return NULL;
-		}
-
-		// A raw deflate stream, not a zlib one: a ZIP member has no zlib
-		// header. The output buffer holds the whole result, whose size the
-		// directory already gave, so the non-wrapping flag applies and tinfl
-		// needs no window of its own.
-		size_t written = tinfl_decompress_mem_to_mem(out, e->uncomp_size, packed, e->comp_size,
-													 TINFL_FLAG_USING_NON_WRAPPING_OUTPUT_BUF);
-		free(packed);
-		if (written != e->uncomp_size) {
-			return NULL;
-		}
-	}
-
-	out[e->uncomp_size] = '\0';
-	if (size_out) {
-		*size_out = e->uncomp_size;
-	}
-	return out;
 }

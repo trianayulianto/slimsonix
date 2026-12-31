@@ -71,7 +71,6 @@ void display_wake_end(lv_display_t *disp);
 // copied into the framebuffer upside down. Unsupported (and a no-op) on the
 // plain fbdev fallback and on the host build.
 bool display_rotation_supported(void);
-bool display_get_rotated(void);
 void display_set_rotated(bool rotated);
 
 // A copy of what is on screen right now, in RGB565, for screenshots. Lives in

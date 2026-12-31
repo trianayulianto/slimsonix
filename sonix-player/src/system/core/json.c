@@ -538,31 +538,6 @@ long json_long(const json_doc_t *doc, int tok, long fallback) {
 	return (stop && stop != buf) ? value : fallback;
 }
 
-long long json_llong(const json_doc_t *doc, int tok, long long fallback) {
-	if (!valid(doc, tok)) {
-		return fallback;
-	}
-	const json_tok_t *t = &doc->toks[tok];
-	if (t->type == JSON_BOOL) {
-		return doc->text[t->start] == 't' ? 1 : 0;
-	}
-	if (t->type != JSON_NUMBER && t->type != JSON_STRING) {
-		return fallback;
-	}
-
-	char buf[32];
-	int len = t->end - t->start;
-	if (len <= 0 || len >= (int)sizeof(buf)) {
-		return fallback;
-	}
-	memcpy(buf, doc->text + t->start, (size_t)len);
-	buf[len] = '\0';
-
-	char *stop = NULL;
-	long long value = strtoll(buf, &stop, 10);
-	return (stop && stop != buf) ? value : fallback;
-}
-
 double json_double(const json_doc_t *doc, int tok, double fallback) {
 	if (!valid(doc, tok)) {
 		return fallback;
@@ -607,10 +582,6 @@ bool json_obj_str(const json_doc_t *doc, int obj, const char *key, char *out, si
 
 long json_obj_long(const json_doc_t *doc, int obj, const char *key, long fallback) {
 	return json_long(doc, json_get(doc, obj, key), fallback);
-}
-
-long long json_obj_llong(const json_doc_t *doc, int obj, const char *key, long long fallback) {
-	return json_llong(doc, json_get(doc, obj, key), fallback);
 }
 
 bool json_obj_bool(const json_doc_t *doc, int obj, const char *key, bool fallback) {

@@ -443,9 +443,8 @@ build_tests/test_libraryfolders: tests/test_libraryfolders.c src/system/library/
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
 
-# The inflate comes from the PNG decoder, as in the player.
 build_tests/test_zipread: tests/test_zipread.c src/system/core/zipread.c src/system/core/arena.c \
-						  src/system/image/png_scaled.c src/system/core/zipread.h src/system/core/arena.h
+						  src/system/core/zipread.h src/system/core/arena.h
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^) -Wl,--wrap=mmap
 

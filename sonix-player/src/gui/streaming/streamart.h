@@ -61,8 +61,4 @@ void streamart_release(const void *owner, int slot);
 // always false with `finished` true.
 bool streamart_take(const void *owner, int slot, cover_image_t *out, bool *finished);
 
-// Throws away the downloaded images. Goes with logging out: they were the
-// covers of what that account was listening to.
-void streamart_clear(void);
-
 #endif /* STREAMART_H */

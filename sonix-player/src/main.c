@@ -1395,14 +1395,11 @@ static void host_card_root(char *out, size_t size) {
 // The simulator draws through SDL, which owns its own texture: there is no
 // framebuffer page to rotate into. The setting is still remembered so the
 // switch behaves the same way, it just has nothing to turn upside down.
-static bool host_rotated;
 bool display_rotation_supported(void) { return false; }
-bool display_get_rotated(void) { return host_rotated; }
-void display_set_rotated(bool rotated) { host_rotated = rotated; }
+void display_set_rotated(bool rotated) { (void)rotated; }
 
 // The touch panel on the simulator is the mouse inside the SDL window: there
-// is no evdev node to hand over, and nothing to switch off.
-void panel_touch_enable(bool enabled) { (void)enabled; }
+// is no evdev node.
 const char *panel_touch_device(void) { return NULL; }
 
 // There is no framebuffer to read on the simulator, but the SDL renderer can
@@ -1978,18 +1975,6 @@ bool display_rotation_supported(void) { return fb_display != NULL; }
 static char fb_touch_node[32];
 
 const char *panel_touch_device(void) { return fb_touch_node[0] ? fb_touch_node : NULL; }
-
-// Hands the touch panel over and takes it back. While disabled the indev is
-// not polled and stops reading the node, so events pile up unread in the
-// kernel queue. Whatever re-enables it must wait a moment before trusting the
-// first touch.
-void panel_touch_enable(bool enabled) {
-	if (fb_touch) {
-		lv_indev_enable(fb_touch, enabled);
-	}
-}
-
-bool display_get_rotated(void) { return fb_rotated; }
 
 void display_set_rotated(bool rotated) {
 	if (!fb_display || rotated == fb_rotated) {

@@ -330,34 +330,3 @@ bool streamart_take(const void *owner, int slot_index, cover_image_t *out, bool 
 	pthread_mutex_unlock(&lock);
 	return found;
 }
-
-void streamart_clear(void) {
-	pthread_mutex_lock(&lock);
-	char dir[512];
-	snprintf(dir, sizeof(dir), "%s", art_dir);
-	for (int i = 0; i < STREAMART_SLOTS; i++) {
-		reset_locked(&slots[i]);
-		slots[i].url[0] = '\0';
-	}
-	pool_owner = NULL;
-	pthread_mutex_unlock(&lock);
-
-	if (!dir[0]) {
-		return;
-	}
-	DIR *d = opendir(dir);
-	if (!d) {
-		return;
-	}
-	struct dirent *e;
-	while ((e = readdir(d)) != NULL) {
-		if (e->d_name[0] == '.') {
-			continue;
-		}
-		char path[640];
-		if ((size_t)snprintf(path, sizeof(path), "%s/%s", dir, e->d_name) < sizeof(path)) {
-			remove(path);
-		}
-	}
-	closedir(d);
-}

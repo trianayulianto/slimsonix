@@ -28,25 +28,14 @@ static cover_image_t shown; // what `picture` draws
 // The decode thread.
 //
 // Decoding a photograph takes fractions of a second to seconds, so it never
-// happens on the interface thread -- but until 0.6.0 every open spawned a
-// detached thread of its own, so two quick opens had two decodes running at
-// once, each paying the full read-and-decode cost of the §9.5 budget. The
-// screen that cares (Audiobookshelf: detail, then full-screen of the same
-// cover, then back) now shares ONE worker thread instead:
+// happens on the interface thread, and quick opens share ONE worker thread:
 //
 //   * a request while a decode runs only replaces the queued path -- the
 //     worker never starts a second decode before the one in flight is
 //     finished, so image-view decodes are serial by construction;
 //   * `generation` is bumped by every open and every unload, and a decode
 //     that finishes for a picture nobody waits for any more has its pixels
-//     freed on the spot rather than shown;
-//   * when the Audiobookshelf detail opens its full-screen view it has
-//     already freed its own (slot's) decoded pixels, so at most one
-//     retained cover image is alive at a time (§9.3).
-//
-// No URL networking on this page: the callers hand over a local path, and
-// whatever bytes the file holds were already fetched and size-capped where
-// they came from.
+//     freed on the spot rather than shown.
 // ---------------------------------------------------------------------------
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
@@ -95,8 +84,8 @@ static void decoded(void *user) {
 }
 
 // One persistent worker. It takes the queued path only when idle, so the
-// "prior decode finished" half of the §9.4 quiescence rule holds without the
-// interface thread ever waiting for a decode.
+// rule that decodes never overlap holds without the interface thread ever
+// waiting for one.
 static void *decode_worker(void *arg) {
 	(void)arg;
 	for (;;) {
@@ -150,10 +139,10 @@ static bool worker_start(void) {
 	return true;
 }
 
-void imageview_open_named(const char *path, const char *title) {
+void imageview_open(const char *path) {
 	if (!path || !path[0]) return;
 
-	// §9.4 quiescence, the "newer wins" half: whatever was queued is
+	// The newer picture wins: whatever was queued is
 	// replaced, and the generation bump frees the result of any decode the
 	// previous open still has in flight -- and the single worker never starts
 	// a second decode before the one in flight is finished, so this page's
@@ -174,17 +163,9 @@ void imageview_open_named(const char *path, const char *title) {
 	// note takes its place).
 	lv_obj_set_hidden(busy, !started);
 
-	if (title && title[0]) {
-		lv_label_set_text(title_label, title);
-	} else {
-		const char *slash = strrchr(path, '/');
-		lv_label_set_text(title_label, slash ? slash + 1 : path);
-	}
+	const char *slash = strrchr(path, '/');
+	lv_label_set_text(title_label, slash ? slash + 1 : path);
 	switch_screen(imageview_screen);
-}
-
-void imageview_open(const char *path) {
-	imageview_open_named(path, NULL);
 }
 
 // Leaving the page lets the picture go: a photo the size of the screen is the

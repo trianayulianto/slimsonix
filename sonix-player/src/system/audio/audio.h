@@ -237,10 +237,8 @@ bool audio_external_begin(int sample_rate, int channels, int bits);
 // The same, but stating how deep the buffer must be. `buffer_ms` of 0 means the
 // usual depth (~750 ms), which is exactly what begin() above does.
 //
-// Needed by the emulator, which has the opposite problem to the one the 750 ms
-// solve: a game must sound the button press now, and the short buffer doubles
-// as its metronome -- writing one frame's samples to a blocking PCM lets ALSA
-// keep the pace of 59.73 frames per second.
+// Needed by the USB DAC and the Bluetooth receiver, which must not lag three
+// quarters of a second behind what sends to them.
 bool audio_external_begin_latency(int sample_rate, int channels, int bits, int buffer_ms);
 
 // begin_latency() for a source that gives the output up to anyone: the

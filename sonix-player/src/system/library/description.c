@@ -37,14 +37,10 @@ static const struct {
 	{"&amp;", '&'}, {"&quot;", '"'}, {"&#39;", '\''}, {"&apos;", '\''}, {"&lt;", '<'}, {"&gt;", '>'}, {"&nbsp;", ' '},
 };
 
-// One scanner for both policies. `markup` selects the HTML reading (tags
-// dropped, entities decoded); without it, '<' and '&' are ordinary text for
-// the already-plain sources. Every write checks the room first, so the scan
-// is bounded by out_size whatever comes in; each rule below replaces at most
-// one byte per input byte, so a caller whose out_size covers the input never
-// truncates.
-static size_t description_normalize(const char *text, size_t len, bool markup,
-									char *out, size_t out_size) {
+// Every write checks the room first, so the scan is bounded by out_size
+// whatever comes in; each rule below replaces at most one byte per input byte,
+// so a caller whose out_size covers the input never truncates.
+size_t description_from_html(const char *text, size_t len, char *out, size_t out_size) {
 	if (!out || out_size == 0) {
 		return 0;
 	}
@@ -54,7 +50,7 @@ static size_t description_normalize(const char *text, size_t len, bool markup,
 	}
 	size_t written = 0;
 	for (size_t i = 0; i < len && text[i];) {
-		if (markup && text[i] == '<') {
+		if (text[i] == '<') {
 			const char *end = memchr(text + i + 1, '>', len - i - 1);
 			if (end) {
 				if (description_tag_breaks(text + i + 1, (size_t)(end - text - i - 1)) &&
@@ -67,20 +63,18 @@ static size_t description_normalize(const char *text, size_t len, bool markup,
 			}
 		}
 		bool entity = false;
-		if (markup) {
-			for (size_t e = 0; e < sizeof(ENTITIES) / sizeof(ENTITIES[0]); e++) {
-				size_t n = strlen(ENTITIES[e].entity);
-				if (n <= len - i && memcmp(text + i, ENTITIES[e].entity, n) == 0) {
-					if (written + 1 >= out_size) break;
-					out[written++] = ENTITIES[e].value;
-					i += n;
-					entity = true;
-					break;
-				}
+		for (size_t e = 0; e < sizeof(ENTITIES) / sizeof(ENTITIES[0]); e++) {
+			size_t n = strlen(ENTITIES[e].entity);
+			if (n <= len - i && memcmp(text + i, ENTITIES[e].entity, n) == 0) {
+				if (written + 1 >= out_size) break;
+				out[written++] = ENTITIES[e].value;
+				i += n;
+				entity = true;
+				break;
 			}
-			if (entity) {
-				continue;
-			}
+		}
+		if (entity) {
+			continue;
 		}
 		char c = text[i++];
 		if (c == '\r') {
@@ -102,26 +96,5 @@ static size_t description_normalize(const char *text, size_t len, bool markup,
 		written--;
 	}
 	out[written] = '\0';
-	return written;
-}
-
-size_t description_from_html(const char *html, size_t len, char *out, size_t out_size) {
-	return description_normalize(html, len, true, out, out_size);
-}
-
-size_t description_from_plain(const char *plain, size_t len, char *out, size_t out_size) {
-	return description_normalize(plain, len, false, out, out_size);
-}
-
-size_t description_pick(const char *plain, const char *raw, char *out, size_t out_size) {
-	if (out && out_size) {
-		out[0] = '\0';
-	}
-	// §9.1: descriptionPlain is the preferred source; a plain value that is
-	// empty or all whitespace falls back to the raw HTML description.
-	size_t written = plain ? description_from_plain(plain, strlen(plain), out, out_size) : 0;
-	if (!written) {
-		written = raw ? description_from_html(raw, strlen(raw), out, out_size) : 0;
-	}
 	return written;
 }

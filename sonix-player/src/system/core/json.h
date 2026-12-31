@@ -93,20 +93,12 @@ bool json_str(const json_doc_t *doc, int tok, char *out, size_t size);
 
 long json_long(const json_doc_t *doc, int tok, long fallback);
 
-// The same at 64 bits. `long` is 32 bits here, so an id above 2147483647 does
-// not fit, and strtol saturates rather than returning garbage: every such id
-// comes back as exactly 2147483647. Ids of eleven digits would
-// all collapse onto that one number. Use this for any id the service does not
-// promise to keep small.
-long long json_llong(const json_doc_t *doc, int tok, long long fallback);
-
 double json_double(const json_doc_t *doc, int tok, double fallback);
 bool json_bool(const json_doc_t *doc, int tok, bool fallback);
 
 // Shorthands for the common case: read one field of an object.
 bool json_obj_str(const json_doc_t *doc, int obj, const char *key, char *out, size_t size);
 long json_obj_long(const json_doc_t *doc, int obj, const char *key, long fallback);
-long long json_obj_llong(const json_doc_t *doc, int obj, const char *key, long long fallback);
 bool json_obj_bool(const json_doc_t *doc, int obj, const char *key, bool fallback);
 
 #endif /* JSON_H */

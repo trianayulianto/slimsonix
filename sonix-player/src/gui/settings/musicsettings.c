@@ -134,7 +134,7 @@ static void build_filter_page(gui_config_t *cfg) {
 static lv_obj_t *dre_switch;
 
 // Gapless: local music only. A stream (radio, YTM while downloading) has no
-// "next track" ready to hand, and the emulator has a PCM of its own. The
+// "next track" ready to hand. The
 // switch tells the audio engine how to behave at track boundaries; anything
 // that does not go through them is unaffected.
 static lv_obj_t *gapless_switch;

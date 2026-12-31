@@ -359,10 +359,6 @@ static void order_clause(char *out, size_t size, audiobook_order_t order, bool d
 	}
 }
 
-audiobookdb_index_t *audiobookdb_index_open(audiobook_list_t kind, const char *value, audiobook_order_t order, bool desc) {
-	return audiobookdb_index_open_ex(kind, value, NULL, order, desc);
-}
-
 audiobookdb_index_t *audiobookdb_index_open_ex(audiobook_list_t kind, const char *value, const char *query, audiobook_order_t order, bool desc) {
 	struct audiobookdb_index *ix = calloc(1, sizeof(*ix));
 	if (!ix) {
@@ -879,23 +875,6 @@ void audiobookdb_mark_finished(const char *path) {
 	// it is describing a list that has just gained a book.
 	bump_generation();
 	pthread_mutex_unlock(&db_lock);
-}
-
-bool audiobookdb_is_finished(const char *path) {
-	if (!path || !path[0]) {
-		return false;
-	}
-
-	pthread_mutex_lock(&db_lock);
-	bool hit = false;
-	sqlite3_stmt *stmt = NULL;
-	if (db && sqlite3_prepare_v2(db, "SELECT 1 FROM AUDIOBOOK_FINISHED WHERE path=?", -1, &stmt, NULL) == SQLITE_OK) {
-		sqlite3_bind_text(stmt, 1, path, -1, SQLITE_TRANSIENT);
-		hit = sqlite3_step(stmt) == SQLITE_ROW;
-		sqlite3_finalize(stmt);
-	}
-	pthread_mutex_unlock(&db_lock);
-	return hit;
 }
 
 void audiobookdb_touch(const char *path) {

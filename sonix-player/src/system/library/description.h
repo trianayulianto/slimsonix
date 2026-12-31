@@ -20,8 +20,7 @@
 // only shrink or keep one byte), so a caller that supplies the input length as
 // the capacity never truncates.
 
-// The shared 8 KiB description ceiling (§9.3 ABS_DETAIL_DESCRIPTION_MAX,
-// metadata.c's local DESCRIPTION_MAX_BYTES, one constant for all of them).
+// The 8 KiB description ceiling (metadata.c's DESCRIPTION_MAX_BYTES).
 #define DESCRIPTION_TEXT_MAX 8192
 
 // Full cleanup for raw publisher HTML/markup. At most `len` bytes of `text`
@@ -29,15 +28,5 @@
 // the number of bytes written excluding the terminator (0 when nothing
 // usable survived).
 size_t description_from_html(const char *text, size_t len, char *out, size_t out_size);
-
-// The same newline/control policy for already-plain text (a
-// `descriptionPlain` arrives pre-cleaned): '<' and '&' are kept literally, because
-// plain prose is free to contain them ("a < b", "Rock & Roll").
-size_t description_from_plain(const char *text, size_t len, char *out, size_t out_size);
-
-// The §9.1 selection: prefer `plain` (descriptionPlain); when it is absent,
-// empty or whitespace-only, clean `raw` with the HTML policy. Returns the
-// bytes written (0 when neither source has usable text).
-size_t description_pick(const char *plain, const char *raw, char *out, size_t out_size);
 
 #endif /* DESCRIPTION_H */

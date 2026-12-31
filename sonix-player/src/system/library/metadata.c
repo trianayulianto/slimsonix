@@ -2311,10 +2311,10 @@ static void read_sidecar_tags(const char *filepath, song_metadata_t *out) {
 	fclose(f);
 }
 
-// The descriptions of books the full Sonix downloaded from Audiobookshelf can be several kilobytes and may contain line
-// breaks, so they do not fit the deliberately one-line .tags format. The
-// downloader wrote the complete text next to the audio instead. It enters the
-// same cleaner as embedded DESCRIPTION/COMMENT tags, including HTML removal.
+// The descriptions of books the full Sonix downloaded from Audiobookshelf can be
+// several kilobytes and may contain line breaks, so they do not fit the
+// deliberately one-line .tags format. The downloader wrote the complete text
+// next to the audio instead. It enters the same cleaner as embedded DESCRIPTION/COMMENT tags, including HTML removal.
 static void read_sidecar_description(const char *filepath) {
 	if (!description_wanted) return;
 	char path[600];

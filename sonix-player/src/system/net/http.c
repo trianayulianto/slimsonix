@@ -42,11 +42,6 @@ static __thread char last_final_url[2600];
 
 const char *http_last_final_url(void) { return last_final_url; }
 
-// HTTP Date from the latest response on this thread, in UTC milliseconds (0 if absent).
-static __thread long long last_server_time_ms;
-
-long long http_last_server_time_ms(void) { return last_server_time_ms; }
-
 // Whether this thread's last response was cut at the caller's body limit; see
 // http_last_truncated() in http.h.
 static __thread bool last_truncated;
@@ -160,12 +155,6 @@ static bool url_parse(const char *url, url_t *out) {
 	}
 	snprintf(out->path, sizeof(out->path), "%s", path);
 	return true;
-}
-
-static bool url_same_origin(const char *left, const char *right) {
-	url_t a, b;
-	return url_parse(left, &a) && url_parse(right, &b) && a.secure == b.secure && a.port == b.port &&
-			 strcasecmp(a.host, b.host) == 0;
 }
 
 char *http_url_encode(const char *in, char *out, size_t out_size) {
@@ -855,15 +844,6 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 	int lead_len = 0;
 	int status = read_headers(&conn, headers, sizeof(headers), lead, sizeof(lead), &lead_len, op);
 	*status_out = status;
-	last_server_time_ms = 0;
-	char date[80];
-	struct tm utc = {0};
-	if (header_value(headers, "Date", date, sizeof(date)) &&
-		strptime(date, "%a, %d %b %Y %H:%M:%S GMT", &utc)) {
-		time_t epoch = timegm(&utc);
-		if (epoch > 0) last_server_time_ms = (long long)epoch * 1000;
-	}
-
 	if (status >= 300 && status < 400) {
 		location[0] = '\0';
 		header_value(headers, "Location", location, location_size);
@@ -1083,8 +1063,8 @@ static conn_t stream_conn(http_stream_t *st) {
 	return c;
 }
 
-static bool stream_open_once(http_stream_t *st, const char *url, const char *extra_headers, const char *body,
-							 int timeout_secs, int *status_out, char *location, size_t location_size, http_op_t *op) {
+static bool stream_open_once(http_stream_t *st, const char *url, int timeout_secs, int *status_out, char *location,
+							 size_t location_size) {
 	url_t u;
 	if (!url_parse(url, &u)) {
 		return false;
@@ -1092,7 +1072,7 @@ static bool stream_open_once(http_stream_t *st, const char *url, const char *ext
 
 	conn_t conn;
 	char err[192] = "";
-	if (!conn_open(&conn, &u, timeout_secs, err, sizeof(err), op)) {
+	if (!conn_open(&conn, &u, timeout_secs, err, sizeof(err), NULL)) {
 		return false;
 	}
 
@@ -1107,50 +1087,32 @@ static bool stream_open_once(http_stream_t *st, const char *url, const char *ext
 	host_header_value(&u, host_header, sizeof(host_header));
 
 	char request[4096];
-	int n;
-	if (body) {
-		// Parameters in the body, so the credentials never reach an
-		// access log. No ICY metadata here -- this is a file, not a station.
-		n = snprintf(request, sizeof(request),
-					 "POST %s HTTP/1.0\r\n"
-					 "Host: %s\r\n"
-					 "User-Agent: " HTTP_USER_AGENT "\r\n"
-					 "Content-Type: application/x-www-form-urlencoded\r\n"
-					 "Content-Length: %u\r\n"
-					 "Accept: */*\r\n"
-					 "%s"
-					 "\r\n"
-					 "%s",
-					 u.path, host_header, (unsigned)strlen(body), extra_headers ? extra_headers : "", body);
-	} else {
-		n = snprintf(request, sizeof(request),
+	int n = snprintf(request, sizeof(request),
 					 "GET %s HTTP/1.0\r\n" // 1.0: no chunking, no keep-alive to argue about
 					 "Host: %s\r\n"
 					 "User-Agent: " HTTP_USER_AGENT "\r\n"
 					 "Icy-MetaData: 1\r\n"
 					 "Accept: */*\r\n"
-					 "%s"
 					 "\r\n",
-					 u.path, host_header, extra_headers ? extra_headers : "");
-	}
+					 u.path, host_header);
 	// As above: snprintf returns what it would have written, not what it did.
-	if (n <= 0 || (size_t)n >= sizeof(request) || !conn_write_all_op(&conn, request, (size_t)n, op)) {
-		conn_close_op(&conn, op);
+	if (n <= 0 || (size_t)n >= sizeof(request) || !conn_write_all(&conn, request, (size_t)n)) {
+		conn_close(&conn);
 		return false;
 	}
 
 	char headers[HTTP_HEADER_BUFFER];
-	int status = read_headers(&conn, headers, sizeof(headers), st->lead, sizeof(st->lead), &st->lead_len, op);
+	int status = read_headers(&conn, headers, sizeof(headers), st->lead, sizeof(st->lead), &st->lead_len, NULL);
 	*status_out = status;
 
 	if (status >= 300 && status < 400) {
 		location[0] = '\0';
 		header_value(headers, "Location", location, location_size);
-		conn_close_op(&conn, op);
+		conn_close(&conn);
 		return false;
 	}
 	if (status != 200) {
-		conn_close_op(&conn, op);
+		conn_close(&conn);
 		return false;
 	}
 
@@ -1169,7 +1131,7 @@ static bool stream_open_once(http_stream_t *st, const char *url, const char *ext
 	st->content_length = 0;
 	if (header_value(headers, "Content-Length", length_text, sizeof(length_text)) &&
 		!checked_content_length(length_text, &st->content_length)) {
-		conn_close_op(&conn, op);
+		conn_close(&conn);
 		set_last_error("malformed Content-Length response header");
 		return false;
 	}
@@ -1189,32 +1151,9 @@ static bool stream_open_once(http_stream_t *st, const char *url, const char *ext
 	return true;
 }
 
-bool http_stream_open_ex(http_stream_t *st, const char *url, const char *extra_headers, int timeout_secs) {
-	return http_stream_open_ex_op(st, url, extra_headers, timeout_secs, NULL, NULL);
-}
-
-static bool stream_open_impl(http_stream_t *st, const char *url, const char *extra_headers, const char *body,
-							 int timeout_secs, http_op_t *op, int *status_out);
-
-bool http_stream_open_ex_op(http_stream_t *st, const char *url, const char *extra_headers, int timeout_secs,
-							http_op_t *op, int *status_out) {
-	return stream_open_impl(st, url, extra_headers, NULL, timeout_secs, op, status_out);
-}
-
-bool http_stream_open_post(http_stream_t *st, const char *url, const char *body, int timeout_secs) {
-	return stream_open_impl(st, url, NULL, body, timeout_secs, NULL, NULL);
-}
-
-static bool stream_open_impl(http_stream_t *st, const char *url, const char *extra_headers, const char *body,
-							 int timeout_secs, http_op_t *op, int *status_out) {
+bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs) {
 	if (!st || !url) {
 		return false;
-	}
-	if (status_out) {
-		*status_out = 0;
-	}
-	if (op) {
-		http_op_begin(op); // wakes from here on belong to this open
 	}
 	memset(st, 0, sizeof(*st));
 	st->fd = -1;
@@ -1222,28 +1161,16 @@ static bool stream_open_impl(http_stream_t *st, const char *url, const char *ext
 
 	char current[2600];
 	snprintf(current, sizeof(current), "%s", url);
-	const char *hop_headers = extra_headers;
 
 	for (int hop = 0; hop <= HTTP_MAX_REDIRECTS; hop++) {
 		int status = 0;
 		char location[2048] = "";
-		if (stream_open_once(st, current, hop_headers, body, timeout_secs, &status, location, sizeof(location), op)) {
-			if (status_out) {
-				*status_out = status;
-			}
+		if (stream_open_once(st, current, timeout_secs, &status, location, sizeof(location))) {
 			return true;
-		}
-		if (status_out) {
-			*status_out = status;
 		}
 		if (status < 300 || status >= 400 || !location[0]) {
 			return false;
 		}
-
-		// A redirect is a new request, and a browser drops the body on one.
-		// The credentials went with it, so the next hop answers 401 -- which
-		// the caller reports as it would any refusal.
-		body = NULL;
 
 		char next[2600];
 		if (location[0] == '/') {
@@ -1257,23 +1184,14 @@ static bool stream_open_impl(http_stream_t *st, const char *url, const char *ext
 		} else {
 			snprintf(next, sizeof(next), "%s", location);
 		}
-		// Bearer credentials belong to the original server. It may
-		// redirect media to object storage; follow it, but never disclose its
-		// Authorization header to a different origin.
-		if (!url_same_origin(current, next)) hop_headers = NULL;
 		snprintf(current, sizeof(current), "%s", next);
 	}
 	return false;
 }
 
-bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs) {
-	return http_stream_open_ex(st, url, NULL, timeout_secs);
-}
-
 // Reads exactly `len` raw bytes (lead buffer first, then the socket).
-// Returns false if the stream ended or errored partway. Every socket read
-// runs in the op's wake window when one is attached (§8.5 line 1157).
-static bool read_raw(http_stream_t *st, char *buf, int len, http_op_t *op) {
+// Returns false if the stream ended or errored partway.
+static bool read_raw(http_stream_t *st, char *buf, int len) {
 	int got = 0;
 	while (got < len) {
 		if (st->lead_pos < st->lead_len) {
@@ -1288,7 +1206,7 @@ static bool read_raw(http_stream_t *st, char *buf, int len, http_op_t *op) {
 		}
 
 		conn_t c = stream_conn(st);
-		int n = conn_read_op(&c, buf + got, (size_t)(len - got), op);
+		int n = conn_read(&c, buf + got, (size_t)(len - got));
 		if (n <= 0) {
 			return false;
 		}
@@ -1301,9 +1219,9 @@ static bool read_raw(http_stream_t *st, char *buf, int len, http_op_t *op) {
 // "StreamTitle='...';StreamUrl='...';", padded with NULs. A length of zero --
 // which is the usual case, most blocks say nothing new -- means nothing
 // follows.
-static bool consume_metadata(http_stream_t *st, http_op_t *op) {
+static bool consume_metadata(http_stream_t *st) {
 	char length_byte;
-	if (!read_raw(st, &length_byte, 1, op)) {
+	if (!read_raw(st, &length_byte, 1)) {
 		return false;
 	}
 
@@ -1313,7 +1231,7 @@ static bool consume_metadata(http_stream_t *st, http_op_t *op) {
 	}
 
 	char block[16 * 255 + 1];
-	if (!read_raw(st, block, len, op)) {
+	if (!read_raw(st, block, len)) {
 		return false;
 	}
 	block[len] = '\0';
@@ -1358,12 +1276,7 @@ static bool consume_metadata(http_stream_t *st, http_op_t *op) {
 	return true;
 }
 
-// The read engine behind http_stream_read() and its cancellable form. With an
-// op, every blocking socket read runs in the publish window and never starts
-// once the op is cancelled; a blocked read is woken by http_op_cancel()'s
-// shutdown and simply comes back as a read error, which the OWNER classifies
-// (the wake left http_op_woken_current() true only for this generation).
-static int stream_read_impl(http_stream_t *st, void *buf, int len, http_op_t *op) {
+int http_stream_read(http_stream_t *st, void *buf, int len) {
 	if (!st || st->fd < 0 || len <= 0) {
 		return -1;
 	}
@@ -1380,13 +1293,13 @@ static int stream_read_impl(http_stream_t *st, void *buf, int len, http_op_t *op
 			return take;
 		}
 		conn_t c = stream_conn(st);
-		int n = conn_read_op(&c, buf, (size_t)len, op);
+		int n = conn_read(&c, buf, (size_t)len);
 		return n < 0 ? -1 : n;
 	}
 
 	// With it, hand back at most what is left before the next metadata block.
 	if (st->meta_countdown == 0) {
-		if (!consume_metadata(st, op)) {
+		if (!consume_metadata(st)) {
 			return 0;
 		}
 		st->meta_countdown = st->icy_metaint;
@@ -1404,7 +1317,7 @@ static int stream_read_impl(http_stream_t *st, void *buf, int len, http_op_t *op
 		st->lead_pos += got;
 	} else {
 		conn_t c = stream_conn(st);
-		int n = conn_read_op(&c, buf, (size_t)want, op);
+		int n = conn_read(&c, buf, (size_t)want);
 		if (n <= 0) {
 			return n == 0 ? 0 : -1;
 		}
@@ -1413,17 +1326,6 @@ static int stream_read_impl(http_stream_t *st, void *buf, int len, http_op_t *op
 
 	st->meta_countdown -= got;
 	return got;
-}
-
-int http_stream_read(http_stream_t *st, void *buf, int len) {
-	return stream_read_impl(st, buf, len, NULL);
-}
-
-int http_stream_read_op(http_stream_t *st, void *buf, int len, http_op_t *op) {
-	if (op) {
-		http_op_begin(op); // this read's result generation
-	}
-	return stream_read_impl(st, buf, len, op);
 }
 
 void http_stream_wake(http_stream_t *st) {

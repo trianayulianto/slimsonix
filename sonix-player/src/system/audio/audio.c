@@ -822,12 +822,9 @@ static bool wav_needs_conversion(const wav_info_t *info) {
 // When non-zero, the next open_pcm_device() sizes the buffer to this many
 // milliseconds instead of its own 750.
 //
-// It exists for the emulator, whose need is the reverse of the one the 750 ms
-// serve: a game has to sound a button press now, not three quarters of a second
-// later, and the short buffer doubles as its metronome -- writing 738 samples
-// per frame to a blocking PCM lets ALSA keep the 59.73 fps pace instead of an
-// estimating usleep. The short reserve is affordable because the emulator does
-// not read the card while running: the ROM is already entirely in memory.
+// It exists for the external sources that cannot wait three quarters of a second
+// to be heard: the USB DAC, the Bluetooth receiver and the metronome. The short
+// reserve is affordable because none of them reads the card while playing.
 static int pcm_forced_buffer_ms;
 
 // ---------------------------------------------------------------------------
@@ -887,7 +884,7 @@ static int pcm_forced_buffer_ms;
 static bool gapless_enabled;
 
 // The pointer sits under a small lock of its own, held only briefly: another
-// thread can come to close it (the emulator claiming the PCM for itself, see
+// thread can come to close it (an external source claiming the PCM for itself, see
 // audio_external_begin_latency), and closing the same handle twice is a crash.
 // The actual drain happens outside the lock -- snd_pcm_drain waits for the
 // card to finish, and nobody should queue up behind that.
@@ -1833,7 +1830,7 @@ static snd_pcm_t *open_pcm_device_now(int channels, int sample_rate, int bits_pe
 	// what a normal player uses.
 	//   [audio]
 	//   buffer_time_ms = 200
-	// The emulator asks for a much shorter buffer of its own and overrides both:
+	// An external source can ask for a shorter buffer of its own and overrides both:
 	// see pcm_forced_buffer_ms.
 	int buffer_time_ms = pcm_forced_buffer_ms > 0 ? pcm_forced_buffer_ms : (int)config_get_int("audio", "buffer_time_ms", 0);
 	if (buffer_time_ms > 0) {
@@ -5375,8 +5372,7 @@ bool audio_external_begin_latency(int sample_rate, int channels, int bits, int b
 	external_frame_bytes = channels * (bits == 24 ? 3 : bits / 8);
 
 	// Remembered rather than merely used: a re-open after the headphones move
-	// has to ask for exactly the same stream. The buffer among them, because
-	// the emulator's short one is the whole of how it keeps time.
+	// has to ask for exactly the same stream, the depth of the buffer included.
 	external_wanted = false;
 	external_rate = sample_rate;
 	external_channels = channels;

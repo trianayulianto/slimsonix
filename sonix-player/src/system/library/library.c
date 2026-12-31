@@ -2467,9 +2467,7 @@ int library_match_basenames(const char *const *names, int count, library_basenam
 	return matched;
 }
 
-// The album a track belongs to: its name alone (`with_key` false), or the value
-// that names that one record (true). Both read the row the scan wrote.
-static bool track_album(const char *path, bool with_key, char *out, size_t out_size) {
+bool library_track_album_value(const char *path, char *out, size_t out_size) {
 	if (!path || !path[0] || !out) {
 		return false;
 	}
@@ -2484,7 +2482,7 @@ static bool track_album(const char *path, bool with_key, char *out, size_t out_s
 			const unsigned char *album = sqlite3_column_text(stmt, 0);
 			const unsigned char *key = sqlite3_column_text(stmt, 1);
 			if (album && album[0]) {
-				if (with_key && key) {
+				if (key) {
 					snprintf(out, out_size, "%s%c%s", (const char *)album, LIBRARY_ALBUM_KEY_SEP, (const char *)key);
 				} else {
 					snprintf(out, out_size, "%s", (const char *)album);
@@ -2496,12 +2494,6 @@ static bool track_album(const char *path, bool with_key, char *out, size_t out_s
 	}
 	pthread_mutex_unlock(&db_lock);
 	return found;
-}
-
-bool library_track_album(const char *path, char *out, size_t out_size) { return track_album(path, false, out, out_size); }
-
-bool library_track_album_value(const char *path, char *out, size_t out_size) {
-	return track_album(path, true, out, out_size);
 }
 
 void library_album_title(const char *value, char *out, size_t size) {

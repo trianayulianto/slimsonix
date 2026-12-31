@@ -12,9 +12,9 @@
 // One member of a ZIP at a time
 //
 // Reads the central directory once -- names and offsets, a few dozen bytes per
-// entry, in the caller's arena -- and then extracts exactly one member on
-// demand, so an archive is never in memory whole. The self-updater
-// (system/device/sonixpkg.c) opens its package with it.
+// entry, in the caller's arena -- so that the caller can read one member at a
+// time and an archive is never in memory whole. The self-updater
+// (system/device/sonixpkg.c) opens its package with it and inflates the members.
 //
 // It is written here rather than taken from a library because the player
 // already has the expensive half: tinfl, miniz's inflate, which decodes every
@@ -52,21 +52,6 @@ bool zipread_open(zipread_t *zip, const char *path, arena_t *arena);
 // Closes the file. The directory dies with the arena, not here.
 void zipread_close(zipread_t *zip);
 
-// The index of `name`, or -1. Names are matched exactly, and ZIP names always
-// use '/'.
-int zipread_find(const zipread_t *zip, const char *name);
-
 const char *zipread_name(const zipread_t *zip, uint32_t index);
-
-// The size the member at `index` will be once decompressed, or 0 when there is
-// no such member. For deciding whether a member is worth reading before reading
-// it.
-uint32_t zipread_size(const zipread_t *zip, int index);
-
-// Extracts one member into `arena`, NUL-terminated so the result can be
-// treated as text without a copy. `size_out` may be NULL. NULL on any failure,
-// including a member larger than `limit` -- which is how a
-// hundred-megabyte member is refused rather than fatal.
-void *zipread_extract(const zipread_t *zip, int index, arena_t *arena, uint32_t limit, uint32_t *size_out);
 
 #endif /* ZIPREAD_H */

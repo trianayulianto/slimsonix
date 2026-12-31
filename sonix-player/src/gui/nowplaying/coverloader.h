@@ -24,7 +24,7 @@
 // takes 36..59 -- its twelve track hits and twelve album hits; the audiobook
 // list takes 60..71 for its twelve rows; one artist's records take 72..83; the
 // album carousel takes 84..89; and the cover at the head of an album's tracks
-// takes 90; 91..107 are free; the Audiobookshelf book-detail screen takes 108; the
+// takes 90; 91..108 are free; the
 // playlists' grid takes 109..120; and the rows a grid of three or four columns
 // adds past the first dozen take 121..136 on the name lists and 137..152 on one
 // artist's records; the listening statistics take 153..164 for their rows --
@@ -37,14 +37,6 @@
 #define COVERLOADER_SEARCH_BASE 36
 #define COVERLOADER_SEARCH_COUNT 24
 #define COVERLOADER_AUDIOBOOKS_BASE 60
-
-// The Audiobookshelf book-detail screen's cover (§9.2): one request, a box
-// the shape of the R1's contain view rather than the square thumbnail the
-// list slots draw, and pixels nobody else references. It is also the slot the
-// screen releases the moment its cover opens full-screen (imageview), so the
-// §9.3 "only one retained remote detail/fullscreen image" rule holds by
-// construction.
-#define COVERLOADER_ABS_DETAIL 108
 
 // The album carousel's six places take 84..89 -- five that can be seen and one
 // that is always just off an edge, because the column scrolls through the
@@ -70,14 +62,6 @@ void coverloader_start(void);
 // Asks for the artwork of `path` at `size` pixels, for `slot`. Returns
 // immediately. Any earlier request on this slot is abandoned.
 void coverloader_request(int slot, const char *path, int size);
-
-// A whole picture file fitted (CONTAIN) into a box_w x box_h box, rather than
-// the square thumbnail the list slots make: the Audiobookshelf detail cover
-// (§9.2) asks with this, for its 450x640-shape view. The decode is
-// cover_load_image_file() itself, with its real transient encoded allocation
-// -- the whole file is read before it is decoded, which is the allocation the
-// §9.5 budget accounts for.
-void coverloader_request_image(int slot, const char *path, int box_w, int box_h);
 
 // The same, with the picture made from the player's own cover of the file at
 // player_w x player_h and scaled to `size` (cover_load_shared): the player's

@@ -50,14 +50,7 @@ void *arena_alloc(arena_t *a, size_t size);
 // part of a block that has been handed out before.
 void *arena_calloc(arena_t *a, size_t count, size_t size);
 
-// A copy of `text` inside the arena, which dies with it. NULL propagates.
-char *arena_strdup(arena_t *a, const char *text);
-char *arena_strndup(arena_t *a, const char *text, size_t len);
-
 // Unmaps every block. The arena is usable again afterwards, empty.
 void arena_destroy(arena_t *a);
-
-// What this arena has taken from the kernel. Zero after arena_destroy().
-size_t arena_bytes(const arena_t *a);
 
 #endif /* ARENA_H */

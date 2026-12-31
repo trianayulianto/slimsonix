@@ -32,12 +32,11 @@
 #define HTTP_USER_AGENT "SonixPlayer/1.0"
 
 // ---------------------------------------------------------------------------
-// The active-operation slot (Bob §8.5 line 1028/1157; §8.2 line 463)
+// The active-operation slot
 //
 // A caller whose HTTP work sits behind a cancellable command (today: the
 // YouTube Music stream, whose stop must not wait out a 30 s receive timeout) hands every blocking operation one of these slots.
-// The op is the `abs_client_op_t` of the spec under its next-wave name: it
-// carries a cancellation flag, a result generation, and a mutex-published
+// It carries a cancellation flag, a result generation, and a mutex-published
 // active connection, and cancellation wakes the exact blocked read through
 // the connection itself.
 //
@@ -50,7 +49,7 @@
 //     the pointer/state write -- never across a network wait.
 //   * Another thread (the GUI) calls http_op_cancel(): the flag is set and the
 //     published connection, if any, is shut down. A blocked recv()/SSL_read on
-//     that fd returns at once, so a paused download does not ride out its
+//     that fd returns at once, so a stopped transfer does not ride out its
 //     receive timeout. The owner keeps sole read/close ownership: wake never
 //     closes, frees or dereferences anything.
 //   * Because un-publish happens under the same mutex as publish and always
@@ -65,12 +64,11 @@
 //   * DNS stays honest (§8.2 line 463): getaddrinfo cannot be interrupted, so
 //     a cancel during resolver time is only a flag until the resolver's own
 //     bounded timeout returns; the owner then checks the flag and stops BEFORE
-//     connecting. The queue reports that phase as "Stopping" rather than
-//     pretending DNS can be cut short. Connect itself, the TLS handshake and
+//     connecting. Connect itself, the TLS handshake and
 //     every read are wakeable.
 //
-// The slot lives with the owner (one download worker, one active transfer),
-// is passed to the op-aware entry points below, and is safe to cancel from
+// The slot lives with the owner (one worker, one active transfer), is passed
+// in http_req_t, and is safe to cancel from
 // any other thread at any moment, published or not.
 typedef struct {
 	pthread_mutex_t mutex; // guards the four fields below, nothing else
@@ -82,8 +80,7 @@ typedef struct {
 } http_op_t;
 
 // Lifecycle. Everything is inline and mutex-guarded on purpose: the slot must
-// be usable from modules that do not link http.c at all (the download worker
-// owns the slot, the queue tests publish into it) while http.c publishes the
+// be usable from modules that do not link http.c at all (the host tests) while http.c publishes the
 // same fields inside its own calls. Every function below is cheap and does
 // no I/O.
 
@@ -257,9 +254,6 @@ bool http_get_ex(const char *url, const char *extra_headers, bool want_error_bod
 // overwritten by the next request on the same thread, so copy it immediately.
 const char *http_last_final_url(void);
 
-// HTTP Date from the latest response on this thread, in UTC milliseconds (0 if absent).
-long long http_last_server_time_ms(void);
-
 // Whether the caller's body limit cut the last buffered response short: a
 // Content-Length that promised more than `limit`, or a body that grew past
 // `limit` mid-response, delivers exactly `limit` bytes and sets this -- per
@@ -388,39 +382,12 @@ typedef struct {
 // headers and stops there. Returns false if the URL is neither http:// nor
 // https://, the host does not resolve, the connection or the TLS handshake
 // fails, or the status is not 200.
-// The same request as a POST with `body` already form-encoded, and no ICY
-// metadata (a file server has none). Credentials go in the
-// body so they never reach an access log. A redirect drops the body.
-bool http_stream_open_post(http_stream_t *st, const char *url, const char *body, int timeout_secs);
-
 bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs);
-
-// The authenticated form. `extra_headers` is the same CRLF-terminated list
-// accepted by http_get_ex(); it is repeated after same-origin redirects and
-// dropped if a redirect changes scheme, host or port. Needed for media
-// endpoints behind a login, where the body is too large to buffer.
-bool http_stream_open_ex(http_stream_t *st, const char *url, const char *extra_headers, int timeout_secs);
-
-// The same, cancellable. `op` is the caller's active-operation slot: the open
-// publishes the connection around connect, handshake, request write and the
-// header read, so http_op_cancel() wakes a blocked open at once. When the
-// server answers with a non-2xx status, `status_out` (if given) receives it --
-// a download retry policy can tell a refused token (401/403) from missing
-// media (404) without re-reading headers. Redirection and auth stripping are
-// exactly the non-op form's.
-bool http_stream_open_ex_op(http_stream_t *st, const char *url, const char *extra_headers, int timeout_secs,
-							http_op_t *op, int *status_out);
 
 // Reads up to `len` bytes of *audio* into buf: any ICY metadata blocks in the
 // way are consumed and parsed out, never handed to the caller. Returns the
 // number of bytes read, 0 at end of stream, -1 on error.
 int http_stream_read(http_stream_t *st, void *buf, int len);
-
-// The cancellable form: each blocking body read is wrapped in the slot's
-// publish/unpublish window and preceded by an http_op_cancelled() check, so a
-// cancel both wakes a blocked read at once and stops the loop before the next
-// one. The stream (and its op) stay the owner's: nothing here closes anything.
-int http_stream_read_op(http_stream_t *st, void *buf, int len, http_op_t *op);
 
 void http_stream_close(http_stream_t *st);
 
