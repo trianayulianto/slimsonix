@@ -19,7 +19,6 @@
 #include "src/gui/audio/tubepage.h"
 #include "src/gui/nowplaying/coverflow.h"
 #include "src/gui/settings/artistexceptions.h"
-#include "src/gui/settings/listenbrainzsettings.h"
 #include "src/gui/settings/playerstylepage.h"
 #include "src/gui/library/medialist.h"
 #include "src/gui/shell/settingsrow.h"
@@ -2419,9 +2418,6 @@ void musicsettings_init(gui_config_t *cfg) {
 
 	build_nowplaying_page(cfg);
 	settingsrow_add(container, "musicsettings_now_playing", NULL, switch_screen_cb, nowplaying_screen);
-
-	listenbrainzsettings_init(cfg);
-	settingsrow_add(container, "listenbrainz", NULL, switch_screen_cb, listenbrainzsettings_screen());
 
 	settingsrow_heading(container, "musicsettings_section_playback");
 	build_playback_page(cfg);

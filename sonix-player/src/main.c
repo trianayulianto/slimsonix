@@ -72,7 +72,6 @@
 #include "src/gui/streaming/streaming.h"
 #include "src/gui/streaming/ytmpage.h"
 #include "src/system/streaming/streamkeys.h"
-#include "src/system/listenbrainz/listenbrainz.h"
 #include "src/system/library/library.h"
 #include "src/system/library/playcount.h"
 #include "src/system/core/logging.h"
@@ -2562,7 +2561,6 @@ int main(int argc, char **argv) {
 	ytm_init();
 	audiobookshelf_init();
 	subsonic_init();
-	listenbrainz_init();
 
 	lv_init();
 
@@ -2925,8 +2923,8 @@ int main(int argc, char **argv) {
 		lv_timer_set_repeat_count(rn, 1);
 	}
 
-	// Following what is played, for the play counts and the scrobblers. Its
-	// own timer, so it runs whichever settings pages are built.
+	// Following what is played, for the play counts. Its own timer, so it runs
+	// whichever settings pages are built.
 	playcount_init();
 
 	// "Rotate screen", as it was left. After gui_init so there are screens to
