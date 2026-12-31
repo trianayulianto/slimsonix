@@ -84,7 +84,6 @@ start_player() {
 		exec env \
 			SONIX_SD_ROOT="$SD" \
 			SONIX_CONFIG="$CONFIG" \
-			SONIX_EBOOK_CONFIG="$WORK/ebook_config.ini" \
 			SONIX_LOG="$log" \
 			ALSA_CONFIG_PATH="$ASOUND" \
 			./sonix_player_host >"$stdout" 2>&1
@@ -229,8 +228,8 @@ sleep 12
 xdotool key --window "$WINDOW" n
 
 wait_for "a persisted resume checkpoint" 100 checkpoint_ready
-RESUME_POSITION=$(sqlite3 "$DB" "SELECT printf('%.1f', resume_pos) FROM AUDIOBOOK_TABLE WHERE name='Book One';")
-RESUME_FILE=$(sqlite3 "$DB" "SELECT resume_file FROM AUDIOBOOK_TABLE WHERE name='Book One';")
+RESUME_POSITION=$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT printf('%.1f', resume_pos) FROM AUDIOBOOK_TABLE WHERE name='Book One';")
+RESUME_FILE=$(sqlite3 -cmd '.timeout 5000' "$DB" "SELECT resume_file FROM AUDIOBOOK_TABLE WHERE name='Book One';")
 [[ "$RESUME_FILE" == *"01 - Part One.mp3" ]] || fail "checkpoint selected the wrong multipart file: $RESUME_FILE"
 screenshot checkpoint
 

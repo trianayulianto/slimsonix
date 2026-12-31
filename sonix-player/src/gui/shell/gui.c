@@ -32,10 +32,6 @@
 #include "src/gui/library/audiobookextras.h"
 #include "src/gui/library/audiobooks.h"
 #include "src/gui/settings/devoptions.h"
-#include "src/gui/ebook/ebookmarkspage.h"
-#include "src/gui/ebook/ebookpage.h"
-#include "src/gui/ebook/ebookreader.h"
-#include "src/gui/ebook/ebooksettings.h"
 #include "src/gui/settings/processespage.h"
 #include "src/gui/settings/cardpage.h"
 #include "src/gui/settings/language.h"
@@ -710,13 +706,6 @@ void gui_init(gui_config_t *cfg) {
 	dacpage_init(cfg); labels_settle();
 	// After dacpage: the More section points at its pages.
 	metronomepage_init(cfg); labels_settle();
-	// before morepage: the books tile opens the shelf, and the shelf opens the
-	// reader.
-	ebookreader_init(cfg); labels_settle();
-	// before ebookpage: its corner button opens the bookmarks
-	ebookmarkspage_init(cfg); labels_settle();
-	ebooksettings_init(cfg); labels_settle(); // likewise: the other corner button opens this
-	ebookpage_init(cfg); labels_settle();
 	morepage_init(cfg); labels_settle();
 	textview_init(cfg); labels_settle();	 // before filespage: a text file tapped there opens here
 	imageview_init(cfg); labels_settle(); // likewise, for a picture

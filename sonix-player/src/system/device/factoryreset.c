@@ -83,10 +83,8 @@
 // the script is deliberate: on a rootfs missing the two pieces above, the reset
 // still amounts to "settings are back to new", the part the user notices most.
 #define CONFIG_FILE "/usr/data/device_config.ini"
-// And the reader's, which is a second file for the reason config.h explains.
-// Listed here because a reset that leaves every book open at the page it was on
-// is not a reset -- and because a file nobody deletes is a file that outlives
-// the thing that made it.
+// The settings of the ebook reader earlier builds had. Nothing here writes it
+// any more; a reset still deletes it, so it does not outlive its owner.
 #define EBOOK_CONFIG_FILE "/usr/data/ebook_config.ini"
 
 // The two functions below serve only the real procedure, which the host build

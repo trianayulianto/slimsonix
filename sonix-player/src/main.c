@@ -2399,19 +2399,15 @@ int main(int argc, char **argv) {
 	const char *config_file = getenv("SONIX_CONFIG");
 #ifndef HOST_BUILD
 	// Beside the stock firmware (AP80 Pro Max, started from the card by the
-	// boot menu) nothing goes into the player's memory: the settings, the
-	// reader's file and the streaming sessions live in the program's own folder
-	// on the card. The card is there, since the program itself is on it.
-	static char card_config[512], card_ebook[560];
+	// boot menu) nothing goes into the player's memory: the settings and
+	// the streaming sessions live in the program's own folder on the card. The
+	// card is there, since the program itself is on it.
+	static char card_config[512];
 	if (!config_file && factoryreset_beside_stock() && sonix_dir_on_card(card_config, sizeof(card_config))) {
-		snprintf(card_ebook, sizeof(card_ebook), "%s/ebook_config.ini", card_config);
 		size_t n = strlen(card_config);
 		snprintf(card_config + n, sizeof(card_config) - n, "/device_config.ini");
 		adopt_internal_settings(card_config);
 		config_file = card_config;
-		if (!getenv("SONIX_EBOOK_CONFIG")) {
-			setenv("SONIX_EBOOK_CONFIG", card_ebook, 0);
-		}
 	}
 	if (!config_file) {
 		config_file = "/usr/data/device_config.ini";
@@ -2430,26 +2426,6 @@ int main(int argc, char **argv) {
 	// Before the card is mounted and before either radio starts.
 	factoryreset_clear_stock_data(first_start);
 #endif
-
-	// The reader's own file, beside the settings. SONIX_EBOOK_CONFIG moves it for
-	// the host build the same way SONIX_CONFIG moves the other one; with neither
-	// set on the host both stay unset and the reader keeps its state in memory
-	// for the session.
-	const char *ebook_file = getenv("SONIX_EBOOK_CONFIG");
-#ifndef HOST_BUILD
-	if (!ebook_file) {
-		ebook_file = "/usr/data/ebook_config.ini";
-	}
-#endif
-	config_store_init(config_ebook_store(), ebook_file);
-
-	// A player updated in place has its reading positions in the main settings
-	// file. They are moved once, here, and both files are written: leaving them
-	// behind would reset every book on the shelf to its first page.
-	if (config_store_move_section(config_main_store(), config_ebook_store(), "ebook") > 0) {
-		config_store_save(config_ebook_store());
-		config_save();
-	}
 
 	// The interface's own text, before any of it is built. SONIX_LANG_DIR points
 	// it somewhere else for the host build, the same way SONIX_CONFIG does.

@@ -50,8 +50,7 @@ static bool gesture_not_tap(void) {
 #define MAX_ENTRIES 2000
 #define PATH_MAX_LEN 640
 
-// The listing is built a screenful at a time, for the reason the chapter list
-// gives in ebookreader.c: every row is a card with a glyph and two labels, and
+// The listing is built a screenful at a time, because every row is a card with a glyph and two labels, and
 // LVGL measures all of them before it can draw the first. What the reader is
 // waiting for is the first six.
 //
