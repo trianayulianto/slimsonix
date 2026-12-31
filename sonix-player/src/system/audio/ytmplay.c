@@ -1,7 +1,7 @@
 #include "ytmplay.h"
 #include <stdio.h>
-#if YTM_DIRECT
 #include "src/system/streaming/ytmdirect.h"
+#include "src/system/streaming/ytmstats.h"
 #include <string.h>
 // Playback thread owns the worker, including on failed prime. The UI only
 // borrows it under lock; never hold the lock across network I/O or join.
@@ -38,7 +38,7 @@ static void detach(void) {
 	active = NULL;
 	pthread_mutex_unlock(&lock);
 }
-decoder_t *direct_open(long id) {
+decoder_t *direct_open(long id, const char *path) {
 	uint64_t gen;
 	ytmdirect *worker = yd_open(id, &gen);
 	if (!worker)
@@ -53,10 +53,11 @@ decoder_t *direct_open(long id) {
 		yd_close(worker);
 		return NULL;
 	}
+	// The play history is reported from here: only the resolver has the URLs.
+	ytmstats_arm(path, info->play_url, info->watch_url);
 	bool opus = !strcmp(info->mime, "audio/opus");
 	fprintf(stderr, "YTM Direct: actual=%s\n", info->mime);
 	decode_source source;
 	bool ok = opus ? decoder_open_opus_direct(&source, worker, gen) : decoder_open_aac_direct(&source, worker, gen);
 	return ok ? decoder_from_direct(source, opus) : NULL;
 }
-#endif

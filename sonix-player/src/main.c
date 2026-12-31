@@ -54,6 +54,7 @@
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
 #include "src/system/streaming/ytmcache.h"
+#include "src/system/streaming/ytmmode.h"
 #include "src/system/streaming/ytm.h"
 #include "src/gui/streaming/streaming.h"
 #include "src/gui/streaming/ytmpage.h"
@@ -2376,7 +2377,6 @@ static bool touch_latency_probe_on(void) {
 }
 
 int main(int argc, char **argv) {
-	fprintf(stderr, "YTM build: %s\n", YTM_DIRECT ? "Direct" : "Cached");
 	// Before anything at all -- before the signal guards, before the allocator
 	// is tuned, before a display is opened. thttpd runs this same binary as the
 	// transfer page's directory listing (see src/system/webcgi.h), and in that
@@ -2509,6 +2509,8 @@ int main(int argc, char **argv) {
 	}
 
 	ytm_init();
+	ytmmode_init();
+	fprintf(stderr, "YTM mode: %s\n", ytmmode_direct() ? "Direct" : "Cached");
 
 	lv_init();
 

@@ -1,4 +1,3 @@
-#if YTM_DIRECT
 #include "aacdec.h"
 #include "decode_source.h"
 #include "src/system/library/mp4adts.h"
@@ -156,4 +155,3 @@ bool decoder_open_aac_direct(decode_source *s, ytmdirect *worker, uint64_t gener
 	*s = (decode_source){.ctx=a, .prime=prime, .read=read_pcm, .seek=seek, .cancel=cancel, .close=release};
 	return decoder_open_source(s);
 }
-#endif

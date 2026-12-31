@@ -49,6 +49,7 @@
 #include "src/system/playback/playlist.h"
 #include "src/system/streaming/ytm.h"
 #include "src/system/streaming/ytmcache.h"
+#include "src/system/streaming/ytmmode.h"
 #include "src/system/streaming/ytmsync.h"
 #include "src/system/core/utils.h"
 #include "src/system/audio/waveform.h"
@@ -5609,14 +5610,12 @@ static void repeat_btn_event_cb(lv_event_t *e) {
 
 static void commit_slider_seek(int value) {
 	double seconds = view_seconds(value);
-#if YTM_DIRECT
 	// A smooth tick can run after release but before the poll sees the seek.
-	if (ytmcache_owns(cover_shown_path)) {
+	if (ytmmode_direct() && ytmcache_owns(cover_shown_path)) {
 		progress_running = false;
 		progress_anchor_secs = seconds;
 		progress_anchor_tick = lv_tick_get();
 	}
-#endif
 	device_state_seek(seconds);
 }
 

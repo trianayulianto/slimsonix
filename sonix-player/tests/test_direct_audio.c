@@ -2,6 +2,7 @@
 #include "src/system/audio/audio.h"
 #include "src/system/playback/playlist.h"
 #include "src/system/streaming/ytmcache.h"
+#include "src/system/streaming/ytmmode.h"
 #include "src/system/streaming/ytmrange.h"
 #include <assert.h>
 #include <stdatomic.h>
@@ -132,6 +133,7 @@ int __wrap_main(int argc, char **argv) {
 	char root[] = "/tmp/sonix-audio-XXXXXX", one[512], two[512];
 	assert(mkdtemp(root));
 	ytmcache_set_root(root);
+	ytmmode_activate(true);
 	ytmcache_path(1, "audio/aac", one, sizeof one);
 	ytmcache_path(2, "audio/aac", two, sizeof two);
 	assert(ytmcache_track_id(one) == 1);

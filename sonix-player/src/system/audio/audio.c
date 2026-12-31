@@ -3605,7 +3605,7 @@ static void play_decoded_file(const char *filepath, decode_format_t format) {
 		gapless_keep_fed();
 	bool buffering = false, first_output = true;
 	unsigned stalls = 0;
-	decoder_t *dec = direct ? direct_open(direct) : decoder_open(filepath, format);
+	decoder_t *dec = direct ? direct_open(direct, filepath) : decoder_open(filepath, format);
 	if (!direct && !dec) {
 		// A busy card (a cover decoding, the library scanning) can make the
 		// first open fail transiently; one more try costs nothing and saves

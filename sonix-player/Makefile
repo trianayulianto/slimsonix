@@ -1,14 +1,8 @@
 # Makefile for sonix_player
 
-YTM_DIRECT ?= 0
-ifeq ($(YTM_DIRECT),1)
-YTM_SUFFIX := _direct
-else ifneq ($(YTM_DIRECT),0)
-$(error YTM_DIRECT must be 0 or 1)
-endif
 # Target executables
-HOST_BIN = sonix_player_host$(YTM_SUFFIX)
-TARGET_BIN = sonix_player$(YTM_SUFFIX)
+HOST_BIN = sonix_player_host
+TARGET_BIN = sonix_player
 # Built from launcher/, see "sonix_launch" below.
 LAUNCH_BIN = sonix_launch
 
@@ -18,7 +12,7 @@ LAUNCH_BIN = sonix_launch
 # on the device carries no symbol table and no DWARF, so an address out of a
 # crash log means nothing without this file. The two are the same build, so an
 # address from one resolves in the other.
-TARGET_DEBUG_BIN = sonix_player_debug$(YTM_SUFFIX)
+TARGET_DEBUG_BIN = sonix_player_debug
 
 LVGL_DIR = $(CURDIR)/lvgl
 ROCKBOX_TOOLCHAIN_DIR = $(CURDIR)/rockbox-toolchain
@@ -61,7 +55,7 @@ endif
 #                               readdir()/stat() fail with EOVERFLOW on an inode
 #                               or offset wider than 32 bits, which an exFAT
 #                               card produces routinely.
-CFLAGS = -O3 -g -Wall -MMD -MP -D_FILE_OFFSET_BITS=64 -I. -I$(LVGL_DIR) -DLV_CONF_INCLUDE_SIMPLE=1 -DYTM_DIRECT=$(YTM_DIRECT)
+CFLAGS = -O3 -g -Wall -MMD -MP -D_FILE_OFFSET_BITS=64 -I. -I$(LVGL_DIR) -DLV_CONF_INCLUDE_SIMPLE=1
 # On the host the audio libraries are the system ones (libopusfile-dev,
 # libwavpack-dev); on the target they are the ones this Makefile builds below.
 # opusfile.h includes <opus_multistream.h> unprefixed, so the opus/ directory
@@ -120,8 +114,8 @@ TARGET_CFLAGS = $(CFLAGS) -march=mips32r2 -mno-madd4 -mplt -ffunction-sections -
 # objects matching TARGET_HOT_PATTERNS.
 TARGET_DEFAULT_OPT = -O2
 TARGET_HOT_OPT = -O3
-TARGET_HOT_PATTERNS = build_target$(YTM_SUFFIX)/system/audio/% build_target$(YTM_SUFFIX)/system/decode/% \
-					  build_target$(YTM_SUFFIX)/lvgl/src/draw/sw/% build_target$(YTM_SUFFIX)/lvgl/src/misc/lv_color%
+TARGET_HOT_PATTERNS = build_target/system/audio/% build_target/system/decode/% \
+					  build_target/lvgl/src/draw/sw/% build_target/lvgl/src/misc/lv_color%
 TARGET_OPT = $(TARGET_DEFAULT_OPT)
 $(TARGET_HOT_PATTERNS): TARGET_OPT = $(TARGET_HOT_OPT)
 
@@ -198,10 +192,10 @@ APP_SRCS := $(shell find src -name '*.c')
 LVGL_SRCS = $(shell find $(LVGL_DIR)/src -type f -name '*.c')
 
 # Object files
-HOST_OBJS = $(APP_SRCS:src/%.c=build_host$(YTM_SUFFIX)/%.o) \
-			$(LVGL_SRCS:$(LVGL_DIR)/%.c=build_host$(YTM_SUFFIX)/lvgl/%.o)
-TARGET_OBJS = $(APP_SRCS:src/%.c=build_target$(YTM_SUFFIX)/%.o) \
-			  $(LVGL_SRCS:$(LVGL_DIR)/%.c=build_target$(YTM_SUFFIX)/lvgl/%.o)
+HOST_OBJS = $(APP_SRCS:src/%.c=build_host/%.o) \
+			$(LVGL_SRCS:$(LVGL_DIR)/%.c=build_host/lvgl/%.o)
+TARGET_OBJS = $(APP_SRCS:src/%.c=build_target/%.o) \
+			  $(LVGL_SRCS:$(LVGL_DIR)/%.c=build_target/lvgl/%.o)
 
 .PHONY: all host target clean compile_commands.json test-autosleep
 
@@ -217,7 +211,7 @@ $(HOST_BIN): $(HOST_OBJS)
 # test's clock_gettime must replace the libc one at link time (--wrap). Run with
 # `make test-autosleep` from this directory; `make host` (and so `make all`)
 # runs it too, so a normal build cannot silently break the timer.
-TEST_AUTOSLEEP_BIN = build_host$(YTM_SUFFIX)/test_autosleep
+TEST_AUTOSLEEP_BIN = build_host/test_autosleep
 test-autosleep: $(TEST_AUTOSLEEP_BIN)
 	./$(TEST_AUTOSLEEP_BIN)
 
@@ -225,11 +219,11 @@ $(TEST_AUTOSLEEP_BIN): tests/test_autosleep.c src/system/playback/sleeptimer.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -DHOST_BUILD=1 -Wl,--wrap=clock_gettime -o $@ $^ -lpthread
 
-build_host$(YTM_SUFFIX)/%.o: src/%.c
+build_host/%.o: src/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) -c $< -o $@
 
-build_host$(YTM_SUFFIX)/lvgl/%.o: $(LVGL_DIR)/%.c
+build_host/lvgl/%.o: $(LVGL_DIR)/%.c
 	@mkdir -p $(dir $@)
 	$(CC) $(HOST_CFLAGS) -c $< -o $@
 
@@ -332,7 +326,7 @@ check-abi:
 # The flags every target object was compiled with, the optimisation levels
 # included. Rewritten only when they differ, so a change of flags rebuilds
 # everything and nothing else does.
-TARGET_FLAGS_STAMP = build_target$(YTM_SUFFIX)/.flags
+TARGET_FLAGS_STAMP = build_target/.flags
 TARGET_FLAGS_LINE = $(TARGET_CFLAGS) | $(TARGET_DEFAULT_OPT) $(TARGET_HOT_OPT) $(TARGET_HOT_PATTERNS)
 $(TARGET_FLAGS_STAMP): FORCE
 	@mkdir -p $(dir $@)
@@ -340,11 +334,11 @@ $(TARGET_FLAGS_STAMP): FORCE
 		echo '$(TARGET_FLAGS_LINE)' > $@
 FORCE:
 
-build_target$(YTM_SUFFIX)/%.o: src/%.c $(TARGET_FLAGS_STAMP)
+build_target/%.o: src/%.c $(TARGET_FLAGS_STAMP)
 	@mkdir -p $(dir $@)
 	$(CROSS_CC) $(TARGET_CFLAGS) $(TARGET_OPT) -c $< -o $@
 
-build_target$(YTM_SUFFIX)/lvgl/%.o: $(LVGL_DIR)/%.c $(TARGET_FLAGS_STAMP)
+build_target/lvgl/%.o: $(LVGL_DIR)/%.c $(TARGET_FLAGS_STAMP)
 	@mkdir -p $(dir $@)
 	$(CROSS_CC) $(TARGET_CFLAGS) $(TARGET_OPT) -c $< -o $@
 
@@ -365,7 +359,7 @@ compile_commands.json:
 	@python3 generate_compile_commands.py
 
 clean:
-	rm -rf build_host$(YTM_SUFFIX) build_target$(YTM_SUFFIX) build_tests $(HOST_BIN) $(TARGET_BIN) $(TARGET_DEBUG_BIN) $(LAUNCH_BIN) compile_commands.json compile_flags.txt
+	rm -rf build_host build_target build_tests $(HOST_BIN) $(TARGET_BIN) $(TARGET_DEBUG_BIN) $(LAUNCH_BIN) compile_commands.json compile_flags.txt
 
 # ---------------------------------------------------------------------------
 # Unit tests
@@ -377,7 +371,7 @@ clean:
 
 .PHONY: test
 TEST_CFLAGS = -O2 -g -Wall -Wextra -I.
-TEST_BINS = build_tests/test_range_http build_tests/test_direct_opus build_tests/test_direct_aac build_tests/test_decode_source build_tests/test_webm_time build_tests/test_mp4_time build_tests/test_stream_output build_tests/test_ytmdirect build_tests/test_ytmrange build_tests/test_streamring build_tests/test_seekpolicy build_tests/test_keymap build_tests/test_hookclicks \
+TEST_BINS = build_tests/test_ytmmode build_tests/test_range_http build_tests/test_direct_opus build_tests/test_direct_aac build_tests/test_decode_source build_tests/test_webm_time build_tests/test_mp4_time build_tests/test_stream_output build_tests/test_ytmdirect build_tests/test_ytmrange build_tests/test_streamring build_tests/test_seekpolicy build_tests/test_keymap build_tests/test_hookclicks \
 			build_tests/test_streamsync build_tests/test_streamcache_store \
 			build_tests/test_xmltext build_tests/test_streampage_queue \
 			build_tests/test_streampage_prefetch build_tests/test_tubesim \
@@ -386,6 +380,7 @@ TEST_BINS = build_tests/test_range_http build_tests/test_direct_opus build_tests
 			build_tests/test_queuerestore build_tests/test_libraryfolders
 
 test: $(TEST_BINS)
+	./build_tests/test_ytmmode
 	./build_tests/test_stream_output
 	./build_tests/test_mp4_time
 	./build_tests/test_webm_time
@@ -419,6 +414,11 @@ test: $(TEST_BINS)
 # The headers are prerequisites so that editing one rebuilds the test, but they
 # stay out of the compiler command: clang would build a precompiled header from
 # a .h on the command line, and with -o naming the test binary that fails.
+
+build_tests/test_ytmmode: tests/test_ytmmode.c src/system/streaming/ytmmode.c src/system/core/config.c \
+						 src/system/streaming/ytmmode.h src/system/core/config.h
+	@mkdir -p build_tests
+	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
 
 build_tests/test_tubesim: tests/test_tubesim.c src/system/audio/tubesim.c src/system/core/config.c \
 						 src/system/audio/tubesim.h src/system/core/config.h
@@ -670,31 +670,23 @@ build_tests/test_decode_source: tests/test_decode_source.c src/system/decode/dec
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -o $@ $(filter %.c,$^) -ldl -lm
 
-build_tests/test_direct_aac: TEST_CFLAGS += -DYTM_DIRECT=1
-
 build_tests/test_direct_aac: tests/test_direct_aac.c src/system/decode/aacdec_direct.c src/system/decode/aacdec.c src/system/decode/decode_source.c src/system/library/mp4adts.c src/system/core/utils.c src/system/streaming/ytmdirect.c src/system/streaming/streamring.c
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -o $@ $(filter %.c,$^) -ldl -lm
-build_tests/test_direct_opus: TEST_CFLAGS += -DYTM_DIRECT=1
-
 build_tests/test_direct_opus: tests/test_direct_opus.c src/system/decode/opusdec_direct.c src/system/decode/decode_source.c src/system/library/webmogg.c src/system/core/utils.c src/system/streaming/ytmdirect.c src/system/streaming/streamring.c
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -DHOST_BUILD=1 -pthread -o $@ $(filter %.c,$^) $(shell pkg-config --cflags --libs opusfile) -lm
 
 # Full playback thread with null ALSA output and synthetic RAM-only network.
-ifeq ($(YTM_DIRECT),1)
 build_tests/test_direct_audio: tests/test_direct_audio.c $(HOST_OBJS)
 	@mkdir -p build_tests
 	$(CC) $(HOST_CFLAGS) -c $< -o $@.o
 	$(CC) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main,--wrap=ytm_track_stream_op,--wrap=ytm_range,--wrap=usleep,--wrap=getaddrinfo,--wrap=yd_seek,--wrap=snd_pcm_name,--wrap=alsa_board_is_es9219,--wrap=snd_pcm_close,--wrap=snd_pcm_state
-endif
 
-ifeq ($(YTM_DIRECT),0)
 build_tests/test_cached_audio: tests/test_cached_audio.c $(HOST_OBJS)
 	@mkdir -p build_tests
 	$(CC) $(HOST_CFLAGS) -c $< -o $@.o
 	$(CC) -o $@ $@.o $(HOST_OBJS) $(HOST_LDFLAGS) -Wl,--wrap=main
-endif
 
 build_tests/test_range_http: tests/test_range_http.c src/system/streaming/ytmrange.c src/system/net/http.c src/system/net/http_dns.inc src/system/net/tls.c
 	@mkdir -p build_tests

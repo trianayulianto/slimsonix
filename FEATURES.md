@@ -124,7 +124,7 @@ This is everything SlimSonix can do today. The list comes from the original Soni
 
 > Streaming needs Wi-Fi.
 
-- **YouTube Music** *(this port)* - search, albums, artists, playlists, new releases and *Start mix*, with no account needed. A track starts while the rest is still downloading. Opus 160 or AAC 128. Signing in with a browser session adds your likes, your playlists and the account's play history, see [ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).
+- **YouTube Music** *(this port)* - search, albums, artists, playlists, new releases and *Start mix*, with no account needed. A track starts while the rest is still downloading. Two streaming modes: Direct (default) plays from memory and saves no audio on the card, Cached saves songs on the card and prepares the next ones. Opus 160 or AAC 128. Signing in with a browser session adds your likes, your playlists and the account's play history, see [ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).
 - **Radio** - thousands of stations by country, language or genre, plus search, favourites and recently played. MP3, AAC and FLAC stations.
   > **My stations** - write your own list in a `radio.txt` file in the root of the card, one station per line: `name, address`.
 

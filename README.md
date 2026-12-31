@@ -188,7 +188,9 @@ full player for the HiBy R1 and R3 Pro II. On top of upstream Sonix you get:
   for any other. *Settings > Appearance > Accent colour.*
 - **Fonts and icon packs.** 14 fonts and 8 icon packs to choose from, with previews.
 - **YouTube Music.** Search, albums, artists, playlists and playback, with no
-  account: Wi-Fi is all it needs. The catalogue follows the language you pick in
+  account: Wi-Fi is all it needs. *Streaming mode* in its settings picks between
+  Direct (the default: plays from memory, saves no audio on the card) and Cached
+  (saves songs on the card and prepares the next ones). The catalogue follows the language you pick in
   Sonix (English: US). Signing in (likes, your playlists, and the account's play
   history) imports the session of a browser signed in to music.youtube.com, see
   [ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).

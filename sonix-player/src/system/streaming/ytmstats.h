@@ -17,8 +17,8 @@
 // waits for a reply. So a YouTube policy change can stop the reporting and
 // leave search and playback untouched.
 //
-// The cache calls ytmstats_arm() when it starts a track, with the file it will
-// write and the URLs from the player response; playcount.c calls
+// ytmstats_arm() is called when a track is resolved, by ytmpage for a Cached one
+// and by the playback thread for a Direct one, with the path the queue knows it by and the URLs from the player response; playcount.c calls
 // ytmstats_note_play() once a second with whatever file is currently playing.
 // A track plays only when both agree.
 

@@ -20,10 +20,8 @@ bool decoder_source_seek(decode_source *s, uint32_t ms);
 void decoder_source_cancel(decode_source *s);
 void decoder_source_close(decode_source *s);
 
-#if YTM_DIRECT
 struct ytmdirect;
 // Takes ownership of resolved worker, including on failure. Caller retains
 // the worker pointer for yd_stop during blocking open (synchronize lifetime).
 bool decoder_open_aac_direct(decode_source *s, struct ytmdirect *worker, uint64_t generation);
 bool decoder_open_opus_direct(decode_source *s, struct ytmdirect *worker, uint64_t generation);
-#endif

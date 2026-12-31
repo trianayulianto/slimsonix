@@ -2,6 +2,7 @@
 #include "src/system/audio/audio.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/ytmcache.h"
+#include "src/system/streaming/ytmmode.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -31,6 +32,7 @@ int __wrap_main(int argc, char **argv) {
 	assert(argc == 4 && !audio_init());
 	audio_set_output_device("null");
 	ytmcache_set_root(".");
+	ytmmode_activate(false);
 	for (int i = 0; i < 2; i++) {
 		ytm_stream_t s = {.kind = YTM_STREAM_FILE, .content_length = atol(argv[i + 2])};
 		snprintf(s.url, sizeof s.url, "http://127.0.0.1:%s/%d", argv[1], i);

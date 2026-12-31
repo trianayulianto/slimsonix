@@ -1,5 +1,10 @@
 # YTM Direct — protocol, not measurement results
 
+> Since 1 January 2027 one binary holds both modes: `ytmusic.direct` in the
+> config file, or *YouTube Music settings > Streaming mode*, picks Direct (the
+> default) or Cached. The log says `YTM mode:` at startup. The separate `_direct`
+> build and the `YTM build:` line named in the dated records below are gone.
+
 Paths below are relative to sonix-player/src/system.
 
 * AAC: library/mp4adts.c parses fragment sample sizes and emits ADTS frames.
@@ -91,7 +96,7 @@ harnesses link the player objects with a test entry point and use null PCM.
 ```sh
 make build_tests/test_cached_audio
 python3 tests/cached_audio.py
-make YTM_DIRECT=1 build_tests/test_direct_audio
+make build_tests/test_direct_audio
 build_tests/test_direct_audio opus
 build_tests/test_direct_audio aac
 ```

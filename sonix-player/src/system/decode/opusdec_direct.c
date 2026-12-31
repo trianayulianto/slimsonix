@@ -1,4 +1,3 @@
-#if YTM_DIRECT
 #include "decode_source.h"
 #include "src/system/library/webmogg.h"
 #include "src/system/streaming/ytmdirect.h"
@@ -186,4 +185,3 @@ bool decoder_open_opus_direct(decode_source *s, ytmdirect *worker, uint64_t gene
 	*s = (decode_source){.ctx = a, .prime = prime, .read = read_pcm, .seek = seek, .cancel = cancel, .close = release};
 	return decoder_open_source(s);
 }
-#endif

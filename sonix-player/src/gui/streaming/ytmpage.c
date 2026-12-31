@@ -38,6 +38,7 @@
 #include "src/system/streaming/ytm.h"
 #include "src/system/streaming/ytm_album.h"
 #include "src/system/streaming/ytmcache.h"
+#include "src/system/streaming/ytmmode.h"
 #include "src/system/streaming/ytmstats.h"
 #include "src/system/streaming/streamturn.h"
 #include "src/system/streaming/ytmsync.h"
@@ -836,18 +837,18 @@ static void downloading_note_async(void *user) {
 static streampage_prefetch_t prefetch;
 
 bool ytmpage_prepare_track(const char *path) {
-#if YTM_DIRECT
-	waiting_for_track = false;
-	long id = ytmcache_track_id(path);
-	ytmcache_set_network_wanted(id > 0);
-	// Reuse the single latest-request worker for artwork only. No audio
-	// prefetch, including on automatic advance or a rapid sequence of skips.
-	if (prefetch.ops) {
-		streampage_prefetch_want(&prefetch, id);
-		if (id) streampage_prefetch_submit(&prefetch);
+	if (ytmmode_direct()) {
+		waiting_for_track = false;
+		long id = ytmcache_track_id(path);
+		ytmcache_set_network_wanted(id > 0);
+		// Reuse the single latest-request worker for artwork only. No audio
+		// prefetch, including on automatic advance or a rapid sequence of skips.
+		if (prefetch.ops) {
+			streampage_prefetch_want(&prefetch, id);
+			if (id) streampage_prefetch_submit(&prefetch);
+		}
+		return true; // The playback thread resolves the active ID only.
 	}
-	return true; // The playback thread resolves the active ID only.
-#endif
 	if (!ytmcache_owns(path)) {
 		waiting_for_track = false;
 		return true; // not a YouTube Music file
@@ -934,9 +935,8 @@ static char queued_paths[YTM_MAX_HELD][512];
 // Only the two background workers share the queue snapshot. Never hold
 // this lock during a network request or while posting to the UI.
 static pthread_mutex_t queue_lock = PTHREAD_MUTEX_INITIALIZER;
-#if YTM_DIRECT
+// Direct only: where the cover of prefetch_track goes.
 static char cover_path[512];
-#endif
 
 // The row copied for the prefetch worker before it waits for the download slot.
 static ytm_track_t prefetch_track;
@@ -954,9 +954,7 @@ static bool pf_take(void *user, long id) {
 	}
 	if (index >= 0) {
 		prefetch_track = queued_tracks[index];
-#if YTM_DIRECT
 		snprintf(cover_path, sizeof(cover_path), "%s", queued_paths[index]);
-#endif
 	}
 	pthread_mutex_unlock(&queue_lock);
 	return index >= 0;
@@ -964,19 +962,19 @@ static bool pf_take(void *user, long id) {
 
 static void pf_wait_idle(void *user) {
 	(void)user;
-	if (!YTM_DIRECT) ytmcache_wait_idle();
+	if (!ytmmode_direct()) ytmcache_wait_idle();
 }
 
 static streampage_prefetch_result_t pf_prepare(void *user, long id) {
 	(void)user;
-#if YTM_DIRECT
-	if (ytmcache_fetch_cover(cover_path, prefetch_track.cover) &&
-		!streampage_prefetch_superseded(&prefetch, id)) {
-		char *path = strdup(cover_path);
-		if (path && !gui_post(cover_ready_async, path)) free(path);
+	if (ytmmode_direct()) {
+		if (ytmcache_fetch_cover(cover_path, prefetch_track.cover) &&
+			!streampage_prefetch_superseded(&prefetch, id)) {
+			char *cover = strdup(cover_path);
+			if (cover && !gui_post(cover_ready_async, cover)) free(cover);
+		}
+		return STREAMPAGE_PREFETCH_OK;
 	}
-	return STREAMPAGE_PREFETCH_OK;
-#endif
 	// The queue may have started playing this id during the idle wait,
 	// before the next watchdog tick can withdraw the request.
 	char path[512];
@@ -989,7 +987,7 @@ static streampage_prefetch_result_t pf_prepare(void *user, long id) {
 
 static bool pf_downloading(void *user, long id) {
 	(void)user;
-	return !YTM_DIRECT && ytmcache_downloading_id() == id;
+	return !ytmmode_direct() && ytmcache_downloading_id() == id;
 }
 
 static void pf_abandon(void *user) {
@@ -999,7 +997,7 @@ static void pf_abandon(void *user) {
 
 static void pf_post_resume(void *user) {
 	(void)user;
-	if (!YTM_DIRECT) gui_post(resume_if_waiting_async, NULL);
+	if (!ytmmode_direct()) gui_post(resume_if_waiting_async, NULL);
 }
 
 static void pf_log_not_found(void *user, long id) {
@@ -1019,7 +1017,7 @@ static void pf_log_stale(void *user, long id) {
 
 static void pf_begin(void *user) {
 	(void)user;
-	thread_be_background(YTM_DIRECT ? "ytm cover" : "ytm prefetch");
+	thread_be_background("ytm prefetch");
 }
 
 static uint32_t pf_tick(void *user) {
@@ -1117,7 +1115,8 @@ static bool prepare_track(const ytm_track_t *track, char *path, size_t size) {
 	// track. A download that starts after that abandon can no longer be
 	// stopped: it holds the single slot for a whole file, and the track the
 	// user is looking at waits its turn.
-	bool superseded = streampage_prefetch_superseded(&prefetch, track->id);
+	// Nor may it start once a Direct queue has taken over.
+	bool superseded = ytmmode_direct() || streampage_prefetch_superseded(&prefetch, track->id);
 	if (superseded) {
 		fprintf(stderr, "ytm: %ld no longer needed, not even starting it\n", track->id);
 		free(stream);
@@ -1161,6 +1160,44 @@ static bool prepare_track(const ytm_track_t *track, char *path, size_t size) {
 	return true;
 }
 
+// Cached mode: resolves the tapped track and downloads it as far as the
+// prebuffer. False with result_error set when it cannot be played.
+static bool start_cached(const ytm_track_t *track, char *path, size_t size, char *mime, size_t mime_size) {
+	ytm_stream_t *stream = calloc(1, sizeof(*stream));
+	if (!stream) {
+		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
+		return false;
+	}
+
+	if (!ytm_track_stream(track->id, stream)) {
+		const char *why = ytm_last_error();
+		snprintf(result_error, sizeof(result_error), "%s", why && why[0] ? why : tr("download_failed"));
+		free(stream);
+		return false;
+	}
+
+	int duration = track->duration > 0 ? track->duration : stream->duration_secs;
+	if (!ytmcache_start(track->id, stream, duration, path, size)) {
+		// The cache says what went wrong: no card, no network, card full. The
+		// generic "download failed" is only for when even it does not know.
+		const char *why = ytmcache_last_error();
+		snprintf(result_error, sizeof(result_error), "%s", why && why[0] ? why : tr("download_failed"));
+		free(stream);
+		return false;
+	}
+	ytmstats_arm(path, stream->play_url, stream->watch_url);
+
+	// Only the MIME type is still needed from the manifest, and everything
+	// after this takes a while: holding three kilobytes through the queue
+	// build would be three kilobytes wasted.
+	snprintf(mime, mime_size, "%s", stream->mime);
+	free(stream);
+
+	// One more track in the cache; it prunes itself from time to time.
+	ytmcache_note_played(path);
+	return true;
+}
+
 // Starts playback of `tracks` at `index`, queueing the whole array. Shared by
 // a tap on a row (the list on screen) and by Start mix (the list that just
 // arrived from the service), which differ only in where the rows come from.
@@ -1179,52 +1216,24 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	// bandwidth belongs to this one.
 	streamturn_abandon_all();
 
+	// Read once: the setting may change while this track is being fetched.
+	const bool direct = ytmmode_direct_chosen();
 	char path[512];
-#if YTM_DIRECT
-	const char *mime = ytm_expected_mime();
-	// Existing names are useful for sidecars, never for codec selection.
-	if (!ytmcache_find(track->id, path, sizeof(path)))
-		ytmcache_path(track->id, mime, path, sizeof(path));
-	if (!path[0]) {
-		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
+	char mime[sizeof(((ytm_stream_t *)0)->mime)];
+	if (direct) {
+		snprintf(mime, sizeof(mime), "%s", ytm_expected_mime());
+		// Existing names are useful for sidecars, never for codec selection.
+		if (!ytmcache_find(track->id, path, sizeof(path))) {
+			ytmcache_path(track->id, mime, path, sizeof(path));
+		}
+		if (!path[0]) {
+			snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
+			return;
+		}
+		ytmcache_prepare_metadata();
+	} else if (!start_cached(track, path, sizeof(path), mime, sizeof(mime))) {
 		return;
 	}
-	ytmcache_prepare_metadata();
-#else
-	ytm_stream_t *stream = calloc(1, sizeof(*stream));
-	if (!stream) {
-		snprintf(result_error, sizeof(result_error), "%s", tr("download_failed"));
-		return;
-	}
-
-	if (!ytm_track_stream(track->id, stream)) {
-		const char *why = ytm_last_error();
-		snprintf(result_error, sizeof(result_error), "%s", why && why[0] ? why : tr("download_failed"));
-		free(stream);
-		return;
-	}
-
-	int duration = track->duration > 0 ? track->duration : stream->duration_secs;
-	if (!ytmcache_start(track->id, stream, duration, path, sizeof(path))) {
-		// The cache says what went wrong: no card, no network, card full. The
-		// generic "download failed" is only for when even it does not know.
-		const char *why = ytmcache_last_error();
-		snprintf(result_error, sizeof(result_error), "%s", why && why[0] ? why : tr("download_failed"));
-		free(stream);
-		return;
-	}
-	ytmstats_arm(path, stream->play_url, stream->watch_url);
-
-	// Only the MIME type is still needed from the manifest, and everything
-	// after this takes a while: holding three kilobytes through the queue
-	// build would be three kilobytes wasted.
-	char mime[sizeof(stream->mime)];
-	snprintf(mime, sizeof(mime), "%s", stream->mime);
-	free(stream);
-
-	// One more track in the cache; it prunes itself from time to time.
-	ytmcache_note_played(path);
-#endif
 
 	// Tags before starting playback: that is when device_state reads the
 	// metadata, and a moment later would be too late.
@@ -1282,13 +1291,23 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 		ytmcache_write_sidecars(t->id, expected, t->title, t->artist, t->album, t->album_id, t->track_number, NULL);
 	}
 
+	// The old queue ends under the mode it was opened with, and only then does
+	// the new one take over: a seek or an automatic advance in between would
+	// otherwise treat a Direct track as a file on the card, or the reverse.
+	if (direct != ytmmode_direct()) {
+		device_state_stop();
+		ytmmode_activate(direct);
+		if (direct) {
+			streamturn_abandon_all(); // a prefetch the old queue may have begun since
+		}
+	}
 	device_state_play_list(path_ptr, queued_count, start);
 
 	// Now Playing as soon as the prebuffer is on the card. The cover is one
 	// more download and must not hold the page back, so it is fetched after
 	// the screen is asked for and the player is refreshed when it lands.
 	gui_post(play_started_async, NULL);
-	if (YTM_DIRECT) {
+	if (direct) {
 		return; // the prepare callback schedules the active cover, including the first
 	}
 
@@ -1415,13 +1434,13 @@ static streampage_queue_t queue;
 // page's playlist and cache.
 static void queue_watch_cb(lv_timer_t *timer) {
 	(void)timer;
-#if YTM_DIRECT
+	if (!ytmmode_direct()) {
+		streampage_queue_tick(&queue);
+		return;
+	}
 	char path[512];
 	audio_get_current_file(path, sizeof(path));
 	ytmcache_set_network_wanted(ytmcache_track_id(path) > 0 && audio_get_status() != AUDIO_STATUS_STOPPED);
-#else
-	streampage_queue_tick(&queue);
-#endif
 }
 
 // ---------------------------------------------------------------------------
@@ -2171,6 +2190,10 @@ static bool featured_hidden[3];
 static const int QUALITY_VALUES[QUALITY_COUNT] = {YTM_QUALITY_OPUS160, YTM_QUALITY_AAC128};
 static const char *const QUALITY_NAMES[QUALITY_COUNT] = {"ytm_opus_160", "ytm_aac_128"};
 
+#define MODE_COUNT 2
+static const int MODE_VALUES[MODE_COUNT] = {true, false}; // Direct?
+static const char *const MODE_NAMES[MODE_COUNT] = {"ytm_stream_direct", "ytm_stream_cached"};
+
 // The two corner buttons: the gear (YouTube Music settings) and the magnifier. Shown
 // only when signed in, because otherwise there is nothing to configure and
 // nothing to search.
@@ -2213,24 +2236,28 @@ static lv_obj_t *corner_button(gui_config_t *cfg, int slot, const lv_image_dsc_t
 // YouTube Music settings
 //
 // The corner holds the gear (as on the Music page) and the magnifier; this
-// page holds what is done once a year: quality as pills, like every other
-// choice between alternatives in this interface, and sign-out as a row.
+// page holds what is done once a year: quality and streaming mode as pills, like
+// every other choice between alternatives in this interface, and sign-out as a row.
 // ---------------------------------------------------------------------------
 
 static lv_obj_t *tsettings_screen;
 static lv_obj_t *quality_pills[QUALITY_COUNT];
+static lv_obj_t *mode_pills[MODE_COUNT];
 
-static void quality_refresh(void) {
-	int current = ytm_get_quality();
-	for (int i = 0; i < QUALITY_COUNT; i++) {
-		if (!quality_pills[i]) {
+static void pills_refresh(lv_obj_t *const *pills, const int *values, int count, int current) {
+	for (int i = 0; i < count; i++) {
+		if (!pills[i]) {
 			continue;
 		}
-		bool on = QUALITY_VALUES[i] == current;
-		lv_obj_set_style_bg_color(quality_pills[i], on ? theme()->accent : theme()->surface_pressed, 0);
-		lv_obj_set_style_text_color(lv_obj_get_child(quality_pills[i], 0), on ? lv_color_white() : theme()->text_primary,
-									0);
+		bool on = values[i] == current;
+		lv_obj_set_style_bg_color(pills[i], on ? theme()->accent : theme()->surface_pressed, 0);
+		lv_obj_set_style_text_color(lv_obj_get_child(pills[i], 0), on ? lv_color_white() : theme()->text_primary, 0);
 	}
+}
+
+static void settings_refresh(void) {
+	pills_refresh(quality_pills, QUALITY_VALUES, QUALITY_COUNT, ytm_get_quality());
+	pills_refresh(mode_pills, MODE_VALUES, MODE_COUNT, ytmmode_direct_chosen());
 }
 
 static void quality_pick_cb(lv_event_t *e) {
@@ -2238,7 +2265,15 @@ static void quality_pick_cb(lv_event_t *e) {
 		return;
 	}
 	ytm_set_quality((int)(intptr_t)lv_event_get_user_data(e));
-	quality_refresh();
+	settings_refresh();
+}
+
+static void mode_pick_cb(lv_event_t *e) {
+	if (switcher_back_drag_active()) {
+		return;
+	}
+	ytmmode_choose((intptr_t)lv_event_get_user_data(e) != 0);
+	settings_refresh();
 }
 
 static void do_logout(void *user) {
@@ -2268,16 +2303,14 @@ static void logout_cb(lv_event_t *e) {
 
 static void open_settings_cb(lv_event_t *e) {
 	(void)e;
-	quality_refresh();
+	settings_refresh();
 	switch_screen(tsettings_screen);
 }
 
-static void build_settings_page(gui_config_t *cfg) {
-	tsettings_screen = lv_obj_create(NULL);
-	lv_obj_t *container = settingsrow_page(tsettings_screen, cfg, "ytm_settings");
-
-	// Quality: a card with the name on top and the four pills below, exactly
-	// like "DSD output" or "Replay gain" on the Music page.
+// A card with the name on top and the pills below, exactly like "DSD output" or
+// "Replay gain" on the Music page. Returns the card.
+static lv_obj_t *pill_card(lv_obj_t *container, const char *title, lv_obj_t **buttons, const int *values,
+						   const char *const *names, int count, lv_event_cb_t cb) {
 	lv_obj_t *card = lv_obj_create(container);
 	lv_obj_set_width(card, lv_pct(100));
 	lv_obj_set_height(card, LV_SIZE_CONTENT);
@@ -2293,7 +2326,7 @@ static void build_settings_page(gui_config_t *cfg) {
 	lv_obj_set_flex_align(card, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
 
 	lv_obj_t *name = lv_label_create(card);
-	lv_label_set_text(name, tr("audio_quality"));
+	lv_label_set_text(name, tr(title));
 	lv_obj_add_style(name, &theme_style_text, 0);
 	lv_obj_set_style_text_font(name, &font_ui_24, 0);
 
@@ -2308,29 +2341,46 @@ static void build_settings_page(gui_config_t *cfg) {
 	lv_obj_set_flex_flow(pills, LV_FLEX_FLOW_ROW_WRAP);
 	lv_obj_set_flex_align(pills, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
 
-	for (int i = 0; i < QUALITY_COUNT; i++) {
+	for (int i = 0; i < count; i++) {
 		lv_obj_t *btn = lv_btn_create(pills);
 		lv_obj_set_size(btn, LV_SIZE_CONTENT, 56);
 		lv_obj_set_style_pad_hor(btn, 22, 0);
 		lv_obj_set_style_radius(btn, LV_RADIUS_CIRCLE, 0);
 		lv_obj_set_style_shadow_width(btn, 0, 0);
 		lv_obj_set_style_border_width(btn, 0, 0);
-		lv_obj_add_event_cb(btn, quality_pick_cb, LV_EVENT_CLICKED, (void *)(intptr_t)QUALITY_VALUES[i]);
+		lv_obj_add_event_cb(btn, cb, LV_EVENT_CLICKED, (void *)(intptr_t)values[i]);
 
 		// These names go through tr(): half of each is a translatable word,
 		// not an acronym.
 		lv_obj_t *label = lv_label_create(btn);
-		lv_label_set_text(label, tr(QUALITY_NAMES[i]));
+		lv_label_set_text(label, tr(names[i]));
 		lv_obj_set_style_text_font(label, &font_ui_22, 0);
 		lv_obj_center(label);
 
-		quality_pills[i] = btn;
+		buttons[i] = btn;
 	}
+	return card;
+}
+
+static void build_settings_page(gui_config_t *cfg) {
+	tsettings_screen = lv_obj_create(NULL);
+	lv_obj_t *container = settingsrow_page(tsettings_screen, cfg, "ytm_settings");
+
+	pill_card(container, "audio_quality", quality_pills, QUALITY_VALUES, QUALITY_NAMES, QUALITY_COUNT, quality_pick_cb);
+
+	lv_obj_t *card =
+		pill_card(container, "ytm_stream_mode", mode_pills, MODE_VALUES, MODE_NAMES, MODE_COUNT, mode_pick_cb);
+	lv_obj_t *note = lv_label_create(card);
+	lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
+	lv_obj_set_width(note, lv_pct(100));
+	lv_obj_add_style(note, &theme_style_text_dim, 0);
+	lv_obj_set_style_text_font(note, &font_ui_22, 0);
+	lv_label_set_text(note, tr("ytm_stream_mode_note"));
 
 	settingsrow_action(container, "leave", logout_cb, NULL);
 
-	quality_refresh();
-	theme_register_refresh(quality_refresh);
+	settings_refresh();
+	theme_register_refresh(settings_refresh);
 	switcher_attach_back_gesture(tsettings_screen);
 }
 
