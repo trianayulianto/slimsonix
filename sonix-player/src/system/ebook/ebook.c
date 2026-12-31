@@ -24,7 +24,7 @@ ebook_t *ebook_open(const char *path) {
 	if (!book->path) {
 		goto fail;
 	}
-	if (!epub_zip_open(&book->zip, path, &book->book_arena)) {
+	if (!zipread_open(&book->zip, path, &book->book_arena)) {
 		goto fail;
 	}
 	if (!epub_read_structure(book)) {
@@ -51,7 +51,7 @@ void ebook_close(ebook_t *book) {
 	if (!book) {
 		return;
 	}
-	epub_zip_close(&book->zip);
+	zipread_close(&book->zip);
 	arena_destroy(&book->chapter_arena);
 	arena_destroy(&book->book_arena);
 	free(book);
@@ -93,8 +93,8 @@ static void weights_build(ebook_t *book) {
 	}
 	book->weights_total = 0;
 	for (uint32_t i = 0; i < book->spine_count; i++) {
-		int index = epub_zip_find(&book->zip, book->spine[i].path);
-		book->weights[i] = index >= 0 ? epub_zip_size(&book->zip, index) : 0;
+		int index = zipread_find(&book->zip, book->spine[i].path);
+		book->weights[i] = index >= 0 ? zipread_size(&book->zip, index) : 0;
 		book->weights_total += book->weights[i];
 	}
 }
@@ -148,8 +148,8 @@ const void *ebook_cover_bytes(ebook_t *book, uint32_t *size_out) {
 		return NULL;
 	}
 	if (!book->cover_bytes) {
-		int index = epub_zip_find(&book->zip, book->cover_path);
-		book->cover_bytes = epub_zip_extract(&book->zip, index, &book->book_arena, EPUB_MAX_COVER, &book->cover_size);
+		int index = zipread_find(&book->zip, book->cover_path);
+		book->cover_bytes = zipread_extract(&book->zip, index, &book->book_arena, EPUB_MAX_COVER, &book->cover_size);
 	}
 	if (size_out) {
 		*size_out = book->cover_size;
@@ -172,16 +172,16 @@ void *ebook_load_image(ebook_t *book, const char *zip_path, uint32_t *size_out) 
 	if (!book || !zip_path || !zip_path[0]) {
 		return NULL;
 	}
-	int index = epub_zip_find(&book->zip, zip_path);
+	int index = zipread_find(&book->zip, zip_path);
 	if (index < 0) {
 		return NULL;
 	}
 
-	epub_arena_t scratch;
+	arena_t scratch;
 	arena_init(&scratch, "image", EPUB_IMAGE_ARENA_FIRST);
 
 	uint32_t size = 0;
-	const void *bytes = epub_zip_extract(&book->zip, index, &scratch, EPUB_MAX_IMAGE, &size);
+	const void *bytes = zipread_extract(&book->zip, index, &scratch, EPUB_MAX_IMAGE, &size);
 	void *copy = NULL;
 	if (bytes && size) {
 		copy = malloc(size);
@@ -246,7 +246,7 @@ bool ebook_open_chapter(ebook_t *book, uint32_t spine_index) {
 	// one half-replaced.
 	ebook_close_chapter(book);
 
-	int index = epub_zip_find(&book->zip, book->spine[spine_index].path);
+	int index = zipread_find(&book->zip, book->spine[spine_index].path);
 	if (index < 0) {
 		return false;
 	}
@@ -255,7 +255,7 @@ bool ebook_open_chapter(ebook_t *book, uint32_t spine_index) {
 	// the same munmap that frees what was parsed out of it. It is not needed
 	// after the parse, but keeping it costs one copy of the chapter's bytes and
 	// removes a second allocator from the picture.
-	char *doc = epub_zip_extract(&book->zip, index, &book->chapter_arena, EPUB_MAX_CHAPTER, NULL);
+	char *doc = zipread_extract(&book->zip, index, &book->chapter_arena, EPUB_MAX_CHAPTER, NULL);
 	if (!doc) {
 		goto fail;
 	}

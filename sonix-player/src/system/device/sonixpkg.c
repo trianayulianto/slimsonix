@@ -10,10 +10,10 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "src/system/core/arena.h"
 #include "src/system/core/utils.h"
+#include "src/system/core/zipread.h"
 #include "src/system/device/factoryreset.h"
-#include "src/system/ebook/epub_arena.h"
-#include "src/system/ebook/epub_zip.h"
 #include "src/system/image/miniz/miniz_tinfl.h"
 
 #define LFH_SIGNATURE 0x04034b50u
@@ -201,7 +201,7 @@ static bool wanted_name(const char *name) {
 }
 
 // Unpacks member `e` of `zip` into `out_path`, checking its CRC-32.
-static bool unpack(const epub_zip_t *zip, const epub_zip_entry_t *e, const char *out_path) {
+static bool unpack(const zipread_t *zip, const zipread_entry_t *e, const char *out_path) {
 	uint8_t local[LFH_MIN];
 	if (fseek(zip->file, (long)e->local_offset, SEEK_SET) != 0 || fread(local, 1, LFH_MIN, zip->file) != LFH_MIN) {
 		return false;
@@ -350,10 +350,10 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 		return PKG_NOT_PACKAGE;
 	}
 
-	epub_arena_t arena;
+	arena_t arena;
 	arena_init(&arena, "update", 256 * 1024);
-	epub_zip_t zip;
-	if (!epub_zip_open(&zip, zip_path, &arena)) {
+	zipread_t zip;
+	if (!zipread_open(&zip, zip_path, &arena)) {
 		printf("update: %s is not a zip\n", zip_path);
 		arena_destroy(&arena);
 		return PKG_NOT_PACKAGE;
@@ -362,14 +362,14 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 	uint8_t *todo = calloc(zip.count ? zip.count : 1, 1); // 1: unpacked as .new, waiting
 	bool has_player = false;
 	for (uint32_t i = 0; i < zip.count; i++) {
-		if (strcmp(epub_zip_name(&zip, i), "sonix/sonix_player") == 0 && zip.entries[i].uncomp_size > 0) {
+		if (strcmp(zipread_name(&zip, i), "sonix/sonix_player") == 0 && zip.entries[i].uncomp_size > 0) {
 			has_player = true;
 		}
 	}
 	if (!todo || !has_player) {
 		printf("update: %s has no sonix/sonix_player\n", zip_path);
 		free(todo);
-		epub_zip_close(&zip);
+		zipread_close(&zip);
 		arena_destroy(&arena);
 		return PKG_NOT_PACKAGE;
 	}
@@ -380,11 +380,11 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 	int total = (int)zip.count;
 	for (uint32_t i = 0; i < zip.count && r == PKG_OK; i++) {
 		set_progress((int)i, total);
-		const char *name = epub_zip_name(&zip, i);
+		const char *name = zipread_name(&zip, i);
 		if (!wanted_name(name)) {
 			continue;
 		}
-		const epub_zip_entry_t *e = &zip.entries[i];
+		const zipread_entry_t *e = &zip.entries[i];
 		snprintf(path, sizeof(path), "%s/%s", root, name);
 		if (same_file(path, e->uncomp_size, e->crc32)) {
 			continue;
@@ -404,13 +404,13 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 		// Only our own .new files go; the card is as it was.
 		for (uint32_t i = 0; i < zip.count; i++) {
 			if (todo[i]) {
-				snprintf(tmp, sizeof(tmp), "%s/%s.new", root, epub_zip_name(&zip, i));
+				snprintf(tmp, sizeof(tmp), "%s/%s.new", root, zipread_name(&zip, i));
 				unlink(tmp);
 			}
 		}
 		changed_count = 0;
 		free(todo);
-		epub_zip_close(&zip);
+		zipread_close(&zip);
 		arena_destroy(&arena);
 		sync();
 		return r;
@@ -439,7 +439,7 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 		if (!todo[i]) {
 			continue;
 		}
-		const char *name = epub_zip_name(&zip, i);
+		const char *name = zipread_name(&zip, i);
 		snprintf(path, sizeof(path), "%s/%s", root, name);
 		snprintf(tmp, sizeof(tmp), "%s.new", path);
 		char old[1200];
@@ -477,7 +477,7 @@ pkg_result_t sonixpkg_install(const char *zip_path) {
 	printf("update: %d files changed, backup in %s, result %d\n", changed_count, backup_name[0] ? backup_name : "-",
 		   (int)r);
 	free(todo);
-	epub_zip_close(&zip);
+	zipread_close(&zip);
 	arena_destroy(&arena);
 	sync();
 	return r;

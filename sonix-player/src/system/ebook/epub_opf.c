@@ -146,12 +146,12 @@ static char *element_text(ebook_t *book, epub_xml_t *x) {
 }
 
 static char *find_opf_path(ebook_t *book) {
-	int index = epub_zip_find(&book->zip, "META-INF/container.xml");
+	int index = zipread_find(&book->zip, "META-INF/container.xml");
 	if (index < 0) {
 		return NULL;
 	}
 	uint32_t size = 0;
-	char *doc = epub_zip_extract(&book->zip, index, &book->book_arena, EPUB_MAX_OPF, &size);
+	char *doc = zipread_extract(&book->zip, index, &book->book_arena, EPUB_MAX_OPF, &size);
 	if (!doc) {
 		return NULL;
 	}
@@ -350,14 +350,14 @@ static void read_toc(ebook_t *book, const manifest_item_t *items, int item_count
 			if (!epub_resolve_path(path, sizeof(path), book->opf_dir, it->href, it->href_len)) {
 				continue;
 			}
-			int index = epub_zip_find(&book->zip, path);
+			int index = zipread_find(&book->zip, path);
 			if (index < 0) {
 				continue;
 			}
 			// Read into the CHAPTER arena, not the book's: the document is
 			// hundreds of kilobytes on a big book and nothing needs it once the
 			// entries are copied out. The arena is emptied below.
-			char *doc = epub_zip_extract(&book->zip, index, &book->chapter_arena, EPUB_MAX_OPF, NULL);
+			char *doc = zipread_extract(&book->zip, index, &book->chapter_arena, EPUB_MAX_OPF, NULL);
 			if (!doc) {
 				continue;
 			}
@@ -391,12 +391,12 @@ bool epub_read_structure(ebook_t *book) {
 	}
 	book->opf_dir = folder_of(book, opf_path);
 
-	int opf_index = epub_zip_find(&book->zip, opf_path);
+	int opf_index = zipread_find(&book->zip, opf_path);
 	if (opf_index < 0) {
 		return false;
 	}
 	uint32_t opf_size = 0;
-	char *opf = epub_zip_extract(&book->zip, opf_index, &book->book_arena, EPUB_MAX_OPF, &opf_size);
+	char *opf = zipread_extract(&book->zip, opf_index, &book->book_arena, EPUB_MAX_OPF, &opf_size);
 	if (!opf) {
 		return false;
 	}
@@ -514,7 +514,7 @@ bool epub_read_structure(ebook_t *book) {
 			}
 			// A spine entry whose document is not actually in the archive is
 			// dropped rather than kept as a chapter that cannot open.
-			if (epub_zip_find(&book->zip, resolved) < 0) {
+			if (zipread_find(&book->zip, resolved) < 0) {
 				break;
 			}
 			book->spine[book->spine_count].path = arena_strdup(&book->book_arena, resolved);

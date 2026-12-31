@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "src/system/ebook/epub_arena.h"
+#include "src/system/core/arena.h"
 
 // ---------------------------------------------------------------------------
 // As much CSS as a book actually needs
@@ -50,7 +50,7 @@
 typedef struct epub_css epub_css_t;
 
 // Starts empty. `arena` is where the rules go and has to outlive every lookup.
-void epub_css_init(epub_css_t *css, epub_arena_t *arena);
+void epub_css_init(epub_css_t *css, arena_t *arena);
 
 // Reads one stylesheet. Called once per <style> block and once per stylesheet
 // the chapter links to; later rules win over earlier ones, which is what the
@@ -78,7 +78,7 @@ typedef struct {
 #define EPUB_CSS_MAX_RULES 512u
 
 struct epub_css {
-	epub_arena_t *arena;
+	arena_t *arena;
 	epub_css_rule_t *rules;
 	uint32_t count;
 	uint32_t cap;

@@ -384,12 +384,12 @@ static void load_linked_sheet(parse_t *p, const epub_xml_t *x) {
 	if (!epub_resolve_path(path, sizeof(path), p->book->chapter_dir, href, href_len)) {
 		return;
 	}
-	int index = epub_zip_find(&p->book->zip, path);
+	int index = zipread_find(&p->book->zip, path);
 	if (index < 0) {
 		return;
 	}
 	uint32_t size = 0;
-	const char *sheet = epub_zip_extract(&p->book->zip, index, &p->book->chapter_arena, EPUB_MAX_STYLESHEET, &size);
+	const char *sheet = zipread_extract(&p->book->zip, index, &p->book->chapter_arena, EPUB_MAX_STYLESHEET, &size);
 	if (sheet && size) {
 		epub_css_add(&p->css, sheet, size);
 	}

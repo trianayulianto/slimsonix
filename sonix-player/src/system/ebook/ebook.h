@@ -10,7 +10,7 @@
 //
 // The whole of this subsystem is built around one promise: closing a book gives
 // its memory back to the kernel, not to the allocator. Everything a book owns
-// lives in one of two arenas (see epub_arena.h) -- the book's, which holds the
+// lives in one of two arenas (see arena.h) -- the book's, which holds the
 // metadata, the spine and the table of contents and stays a few tens of
 // kilobytes, and the chapter's, which holds the text of the one chapter being
 // read and is thrown away whole at every chapter change. Nothing here ever

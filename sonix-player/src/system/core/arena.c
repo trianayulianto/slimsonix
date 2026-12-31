@@ -1,18 +1,17 @@
-#include "epub_arena.h"
+#include "arena.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <sys/mman.h>
 #include <unistd.h>
 
-// How big a mapping gets. The first one is chosen by the caller -- a book's
-// metadata needs far less than a chapter's text -- and each one after is twice
-// the last up to this, because a book that outgrew one block is not going to
-// fit in another of the same size either.
+// How big a mapping gets. The first one is chosen by the caller, and each
+// one after is twice the last up to this, because work that outgrew one block is
+// not going to fit in another of the same size either.
 #define ARENA_BLOCK_MAX (1024u * 1024u)
 
-// Every allocation is aligned to this. Eight is enough for every type this
-// subsystem uses, including a double, on both the device and the host.
+// Every allocation is aligned to this. Eight is enough for every type
+// the player uses, including a double, on both the device and the host.
 #define ARENA_ALIGN 8u
 
 struct arena_block {
@@ -32,7 +31,7 @@ static size_t page_size(void) {
 
 static size_t round_up(size_t value, size_t to) { return (value + to - 1u) / to * to; }
 
-void arena_init(epub_arena_t *a, const char *name, size_t first_block) {
+void arena_init(arena_t *a, const char *name, size_t first_block) {
 	memset(a, 0, sizeof(*a));
 	a->name = name;
 	a->first_block = first_block ? first_block : 64u * 1024u;
@@ -40,7 +39,7 @@ void arena_init(epub_arena_t *a, const char *name, size_t first_block) {
 }
 
 // Takes another mapping, big enough for `need` bytes on top of its own header.
-static arena_block_t *block_new(epub_arena_t *a, size_t need) {
+static arena_block_t *block_new(arena_t *a, size_t need) {
 	size_t want = a->block_size;
 	if (want < need + sizeof(arena_block_t)) {
 		want = need + sizeof(arena_block_t);
@@ -50,10 +49,10 @@ static arena_block_t *block_new(epub_arena_t *a, size_t need) {
 	// MAP_ANONYMOUS: pages from the kernel, not from the heap, and therefore
 	// pages the kernel takes back when they are unmapped. They arrive zeroed
 	// and are not touched until they are handed out, so a block bigger than
-	// the book needs costs address space and not memory.
+	// the work needs costs address space and not memory.
 	void *mem = mmap(NULL, want, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	if (mem == MAP_FAILED) {
-		fprintf(stderr, "ebook: the %s arena cannot have %zu KB\n", a->name ? a->name : "?", want / 1024u);
+		fprintf(stderr, "arena: %s cannot have %zu KB\n", a->name ? a->name : "?", want / 1024u);
 		return NULL;
 	}
 
@@ -64,8 +63,8 @@ static arena_block_t *block_new(epub_arena_t *a, size_t need) {
 	a->first = block;
 	a->mapped += want;
 
-	// The next one is bigger, up to the ceiling: a chapter that needed two
-	// blocks says more about the book than the first block's size did.
+	// The next one is bigger, up to the ceiling: needing two blocks says more
+	// about the work than the first block's size did.
 	if (a->block_size < ARENA_BLOCK_MAX) {
 		a->block_size *= 2u;
 		if (a->block_size > ARENA_BLOCK_MAX) {
@@ -75,7 +74,7 @@ static arena_block_t *block_new(epub_arena_t *a, size_t need) {
 	return block;
 }
 
-void *arena_alloc(epub_arena_t *a, size_t size) {
+void *arena_alloc(arena_t *a, size_t size) {
 	if (!size) {
 		size = 1; // so that two allocations never share an address
 	}
@@ -83,7 +82,7 @@ void *arena_alloc(epub_arena_t *a, size_t size) {
 
 	// Only the newest block is ever allocated from. The older ones have a tail
 	// nobody will use, and walking the list to find it would make allocation a
-	// search rather than an addition -- for a few hundred bytes per book.
+	// search rather than an addition -- for a few hundred bytes.
 	arena_block_t *block = a->first;
 	if (!block || block->size - block->used < size) {
 		block = block_new(a, size);
@@ -98,7 +97,7 @@ void *arena_alloc(epub_arena_t *a, size_t size) {
 	return out;
 }
 
-void *arena_calloc(epub_arena_t *a, size_t count, size_t size) {
+void *arena_calloc(arena_t *a, size_t count, size_t size) {
 	if (count && size > (size_t)-1 / count) {
 		return NULL; // the multiplication would wrap
 	}
@@ -113,7 +112,7 @@ void *arena_calloc(epub_arena_t *a, size_t count, size_t size) {
 	return out;
 }
 
-char *arena_strndup(epub_arena_t *a, const char *text, size_t len) {
+char *arena_strndup(arena_t *a, const char *text, size_t len) {
 	if (!text) {
 		return NULL;
 	}
@@ -126,11 +125,11 @@ char *arena_strndup(epub_arena_t *a, const char *text, size_t len) {
 	return out;
 }
 
-char *arena_strdup(epub_arena_t *a, const char *text) {
+char *arena_strdup(arena_t *a, const char *text) {
 	return text ? arena_strndup(a, text, strlen(text)) : NULL;
 }
 
-void arena_destroy(epub_arena_t *a) {
+void arena_destroy(arena_t *a) {
 	arena_block_t *block = a->first;
 	while (block) {
 		// The header is inside the mapping, so `next` has to be read before
@@ -140,8 +139,8 @@ void arena_destroy(epub_arena_t *a) {
 		block = next;
 	}
 	// Back to how arena_init left it, and not to the size the blocks had grown
-	// to: the next book is a different book, and starting it with the largest
-	// block the last one needed would hold that memory for no reason.
+	// to: starting the next use with the largest block the last one needed
+	// would hold that memory for no reason.
 	const char *name = a->name;
 	size_t first = a->first_block;
 	memset(a, 0, sizeof(*a));
@@ -150,4 +149,4 @@ void arena_destroy(epub_arena_t *a) {
 	a->block_size = first;
 }
 
-size_t arena_bytes(const epub_arena_t *a) { return a->mapped; }
+size_t arena_bytes(const arena_t *a) { return a->mapped; }

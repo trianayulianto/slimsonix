@@ -2,8 +2,8 @@
 #define EPUB_INTERNAL_H
 
 #include "src/system/ebook/ebook.h"
-#include "src/system/ebook/epub_arena.h"
-#include "src/system/ebook/epub_zip.h"
+#include "src/system/core/arena.h"
+#include "src/system/core/zipread.h"
 
 // What the engine's .c files share. Not a public header: the UI talks to
 // ebook.h and knows none of this.
@@ -33,9 +33,9 @@ typedef struct {
 struct ebook {
 	// Everything in here that is a pointer points into one of the two arenas,
 	// except `zip.file`, which is a FILE* and is closed by ebook_close().
-	epub_arena_t book_arena;
-	epub_arena_t chapter_arena;
-	epub_zip_t zip;
+	arena_t book_arena;
+	arena_t chapter_arena;
+	zipread_t zip;
 
 	char *path;	 // the .epub on the card
 	char *title;

@@ -44,7 +44,7 @@ typedef struct {
 	bool self_closing; // <br/>: an OPEN that is also its own CLOSE
 } epub_xml_t;
 
-// `doc` must be NUL-terminated, which is what epub_zip_extract() returns.
+// `doc` must be NUL-terminated, which is what zipread_extract() returns.
 void epub_xml_init(epub_xml_t *x, const char *doc);
 
 // The next event, or false at the end of the document.

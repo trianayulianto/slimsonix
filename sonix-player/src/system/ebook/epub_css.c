@@ -47,7 +47,7 @@ static bool same_name(const char *a, size_t a_len, const char *b, size_t b_len) 
 	return true;
 }
 
-void epub_css_init(epub_css_t *css, epub_arena_t *arena) {
+void epub_css_init(epub_css_t *css, arena_t *arena) {
 	memset(css, 0, sizeof(*css));
 	css->arena = arena;
 }

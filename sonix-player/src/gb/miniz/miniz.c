@@ -37,7 +37,7 @@ mz_ulong mz_crc32(mz_ulong crc, const unsigned char *ptr, size_t buf_len) {
 // deflate (8) entries; anything else, encryption or ZIP64 is refused.
 //
 // The inflate is the one already in the binary: png_scaled.c compiles miniz's
-// tinfl_impl.inc for the PNG covers and its symbols are global (epub_zip.c
+// tinfl_impl.inc for the PNG covers and its symbols are global (zipread.c
 // links against it the same way). A second copy here would not link.
 
 #include <stdint.h>

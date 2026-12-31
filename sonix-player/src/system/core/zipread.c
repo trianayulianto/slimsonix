@@ -1,4 +1,4 @@
-#include "epub_zip.h"
+#include "zipread.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -11,8 +11,8 @@
 #include "src/system/image/miniz/miniz_tinfl.h"
 
 // The end-of-central-directory record, and how far back from the end of the
-// file it may sit. It is 22 bytes plus a comment of up to 64 KB; EPUBs have no
-// comment, but reading the last 66 KB costs one seek and removes the question.
+// file it may sit. It is 22 bytes plus a comment of up to 64 KB; most files
+// have none, but reading the last 66 KB costs one seek and removes the question.
 #define EOCD_SIGNATURE 0x06054b50u
 #define EOCD_MIN 22u
 #define EOCD_SEARCH (66u * 1024u)
@@ -22,10 +22,8 @@
 #define LFH_SIGNATURE 0x04034b50u
 #define LFH_MIN 30u
 
-// What this refuses to open at all. An EPUB with more than this many members,
-// or a directory bigger than this, is not a book anyone is reading on a music
-// player -- and the numbers exist so that a damaged file cannot ask for an
-// arena the size of the card.
+// What this refuses to open at all: the numbers exist so that a damaged file
+// cannot ask for an arena the size of the card.
 #define ZIP_MAX_ENTRIES 8192u
 #define ZIP_MAX_DIRECTORY (4u * 1024u * 1024u)
 
@@ -74,7 +72,7 @@ static bool find_eocd(FILE *f, long file_size, uint32_t *count, uint32_t *dir_si
 	return found;
 }
 
-bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena) {
+bool zipread_open(zipread_t *zip, const char *path, arena_t *arena) {
 	memset(zip, 0, sizeof(*zip));
 	zip->arena = arena;
 
@@ -83,23 +81,23 @@ bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena) {
 		return false;
 	}
 	if (fseek(zip->file, 0, SEEK_END) != 0) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 	long file_size = ftell(zip->file);
 	if (file_size < (long)EOCD_MIN) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 
 	uint32_t count = 0, dir_size = 0, dir_offset = 0;
 	if (!find_eocd(zip->file, file_size, &count, &dir_size, &dir_offset)) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 	if (count == 0 || count > ZIP_MAX_ENTRIES || dir_size > ZIP_MAX_DIRECTORY ||
 		(long)dir_offset + (long)dir_size > file_size) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 
@@ -107,23 +105,23 @@ bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena) {
 	// per entry would be a few hundred seeks on a microSD.
 	uint8_t *dir = malloc(dir_size);
 	if (!dir) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 	if (!read_at(zip->file, (long)dir_offset, dir, dir_size)) {
 		free(dir);
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 
-	zip->entries = arena_calloc(arena, count, sizeof(epub_zip_entry_t));
-	// One block for every name, so a book with two hundred resources is one
+	zip->entries = arena_calloc(arena, count, sizeof(zipread_entry_t));
+	// One block for every name, so an archive with two hundred members is one
 	// allocation and not two hundred. dir_size bounds it: a name cannot be
 	// longer than the record that holds it.
 	zip->names = arena_alloc(arena, dir_size + 1u);
 	if (!zip->entries || !zip->names) {
 		free(dir);
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 
@@ -150,10 +148,10 @@ bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena) {
 		}
 
 		// A directory entry, or something this cannot decompress. Skipped
-		// rather than refused: a book with one odd member is still a book.
+		// rather than refused: one odd member does not spoil the rest.
 		bool usable = name_len > 0 && h[CDH_MIN + name_len - 1] != '/' && (method == 0 || method == 8);
 		if (usable) {
-			epub_zip_entry_t *e = &zip->entries[kept];
+			zipread_entry_t *e = &zip->entries[kept];
 			e->name_offset = name_used;
 			e->local_offset = local;
 			e->comp_size = comp;
@@ -173,13 +171,13 @@ bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena) {
 	free(dir);
 	zip->count = kept;
 	if (!kept) {
-		epub_zip_close(zip);
+		zipread_close(zip);
 		return false;
 	}
 	return true;
 }
 
-void epub_zip_close(epub_zip_t *zip) {
+void zipread_close(zipread_t *zip) {
 	if (zip->file) {
 		fclose(zip->file);
 		zip->file = NULL;
@@ -190,14 +188,14 @@ void epub_zip_close(epub_zip_t *zip) {
 	zip->count = 0;
 }
 
-const char *epub_zip_name(const epub_zip_t *zip, uint32_t index) {
+const char *zipread_name(const zipread_t *zip, uint32_t index) {
 	if (index >= zip->count) {
 		return NULL;
 	}
 	return zip->names + zip->entries[index].name_offset;
 }
 
-int epub_zip_find(const epub_zip_t *zip, const char *name) {
+int zipread_find(const zipread_t *zip, const char *name) {
 	if (!name || !zip->count) {
 		return -1;
 	}
@@ -209,21 +207,21 @@ int epub_zip_find(const epub_zip_t *zip, const char *name) {
 	return -1;
 }
 
-uint32_t epub_zip_size(const epub_zip_t *zip, int index) {
+uint32_t zipread_size(const zipread_t *zip, int index) {
 	if (index < 0 || (uint32_t)index >= zip->count) {
 		return 0;
 	}
 	return zip->entries[index].uncomp_size;
 }
 
-void *epub_zip_extract(const epub_zip_t *zip, int index, epub_arena_t *arena, uint32_t limit, uint32_t *size_out) {
+void *zipread_extract(const zipread_t *zip, int index, arena_t *arena, uint32_t limit, uint32_t *size_out) {
 	if (size_out) {
 		*size_out = 0;
 	}
 	if (index < 0 || (uint32_t)index >= zip->count || !zip->file) {
 		return NULL;
 	}
-	const epub_zip_entry_t *e = &zip->entries[index];
+	const zipread_entry_t *e = &zip->entries[index];
 	if (e->uncomp_size > limit) {
 		return NULL; // bigger than the caller is willing to hold
 	}
@@ -253,7 +251,7 @@ void *epub_zip_extract(const epub_zip_t *zip, int index, epub_arena_t *arena, ui
 	} else {
 		// The compressed bytes are read into a plain malloc and freed before
 		// this returns. They are the one thing here that does not belong to the
-		// book: keeping them in the arena would hold the compressed copy for as
+		// caller: keeping them in the arena would hold the compressed copy for as
 		// long as the decompressed one.
 		uint8_t *packed = malloc(e->comp_size ? e->comp_size : 1u);
 		if (!packed) {

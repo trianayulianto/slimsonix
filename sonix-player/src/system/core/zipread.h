@@ -1,20 +1,20 @@
-#ifndef EPUB_ZIP_H
-#define EPUB_ZIP_H
+#ifndef ZIPREAD_H
+#define ZIPREAD_H
 
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
 
-#include "src/system/ebook/epub_arena.h"
+#include "src/system/core/arena.h"
 
 // ---------------------------------------------------------------------------
 // One member of a ZIP at a time
 //
-// An EPUB is a ZIP, and the whole architecture rests on never having more of it
-// in memory than the chapter being read. So this reads the central directory
-// once -- names and offsets, a few dozen bytes per entry, in the book's arena
-// -- and then extracts exactly one member on demand.
+// Reads the central directory once -- names and offsets, a few dozen bytes per
+// entry, in the caller's arena -- and then extracts exactly one member on
+// demand, so an archive is never in memory whole. The self-updater
+// (system/device/sonixpkg.c) opens its package with it.
 //
 // It is written here rather than taken from a library because the player
 // already has the expensive half: tinfl, miniz's inflate, which decodes every
@@ -25,7 +25,7 @@
 //
 // What is deliberately missing: writing, encryption, ZIP64 beyond the size
 // fields, multi-disk archives, and anything to do with the data descriptor.
-// None of it appears in an EPUB.
+// None of it appears in the files the player opens.
 // ---------------------------------------------------------------------------
 
 typedef struct {
@@ -35,38 +35,38 @@ typedef struct {
 	uint32_t uncomp_size;
 	uint32_t crc32; // as the directory gives it; the self-updater checks it
 	uint16_t method; // 0 stored, 8 deflate; nothing else is accepted
-} epub_zip_entry_t;
+} zipread_entry_t;
 
 typedef struct {
 	FILE *file;
-	epub_zip_entry_t *entries;
+	zipread_entry_t *entries;
 	uint32_t count;
 	char *names; // every name, NUL-separated, in one block
-	epub_arena_t *arena; // where the directory lives; NOT owned
-} epub_zip_t;
+	arena_t *arena; // where the directory lives; NOT owned
+} zipread_t;
 
 // Reads the central directory of `path` into `arena`. False when the file is
-// not a ZIP, is damaged, or is too big to be an EPUB anyone meant to read.
-bool epub_zip_open(epub_zip_t *zip, const char *path, epub_arena_t *arena);
+// not a ZIP, is damaged, or lists more than the reader accepts.
+bool zipread_open(zipread_t *zip, const char *path, arena_t *arena);
 
 // Closes the file. The directory dies with the arena, not here.
-void epub_zip_close(epub_zip_t *zip);
+void zipread_close(zipread_t *zip);
 
 // The index of `name`, or -1. Names are matched exactly, and ZIP names always
 // use '/'.
-int epub_zip_find(const epub_zip_t *zip, const char *name);
+int zipread_find(const zipread_t *zip, const char *name);
 
-const char *epub_zip_name(const epub_zip_t *zip, uint32_t index);
+const char *zipread_name(const zipread_t *zip, uint32_t index);
 
 // The size the member at `index` will be once decompressed, or 0 when there is
 // no such member. For deciding whether a member is worth reading before reading
 // it.
-uint32_t epub_zip_size(const epub_zip_t *zip, int index);
+uint32_t zipread_size(const zipread_t *zip, int index);
 
 // Extracts one member into `arena`, NUL-terminated so the result can be
 // treated as text without a copy. `size_out` may be NULL. NULL on any failure,
-// including a member larger than `limit` -- which is how a book with a
-// hundred-megabyte chapter is refused rather than fatal.
-void *epub_zip_extract(const epub_zip_t *zip, int index, epub_arena_t *arena, uint32_t limit, uint32_t *size_out);
+// including a member larger than `limit` -- which is how a
+// hundred-megabyte member is refused rather than fatal.
+void *zipread_extract(const zipread_t *zip, int index, arena_t *arena, uint32_t limit, uint32_t *size_out);
 
-#endif /* EPUB_ZIP_H */
+#endif /* ZIPREAD_H */
