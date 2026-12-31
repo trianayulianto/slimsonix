@@ -15,11 +15,11 @@
 //
 // What it works out goes to the player's own play counts (library_note_play,
 // for the Most played list, kept only for tracks the library has indexed) and,
-// when they are switched on, to the scrobblers (lastfm_note_play,
-// listenbrainz_note_play), which only decide what to send and when.
+// when it is switched on, to the scrobbler (listenbrainz_note_play), which only
+// decides what to send and when.
 // ---------------------------------------------------------------------------
 
-// The play under way, as handed to the scrobblers. Strings are "" while not
+// The play under way, as handed to the scrobbler. Strings are "" while not
 // known; the tags may come in a few seconds after the file starts.
 typedef struct {
 	unsigned generation;  // moves at the start of each play, and when one ends

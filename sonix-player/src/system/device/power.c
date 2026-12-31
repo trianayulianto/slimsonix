@@ -39,7 +39,6 @@
 #include "src/system/net/wifi.h"
 #include "src/system/net/wifitransfer.h"
 #include "src/system/discover/discover.h"
-#include "src/system/lastfm/lastfm.h"
 #include "src/system/listenbrainz/listenbrainz.h"
 #include "src/system/bluetooth/bluetooth.h"
 #include "src/system/bluetooth/btreceiver.h"
@@ -662,7 +661,7 @@ static bool streaming_playback_active(void) {
 
 // Whether the network is the point rather than an idle drain: SonixLink
 // waiting to be found, a browser halfway through an upload, a station
-// streaming, a Qobuz/Tidal/podcast/Subsonic fetch or a Last.fm request in
+// streaming, a Qobuz/Tidal/podcast/Subsonic fetch or a ListenBrainz request in
 // flight.
 //
 // The *_network_wanted() halves matter as much as the downloading ones: between
@@ -680,7 +679,7 @@ static bool wifi_in_use(void) {
 		   ytmcache_downloading_id() > 0 || ytmcache_network_wanted() ||
 		   podcastcache_downloading_id() > 0 || podcastcache_network_wanted() || podcastdl_busy() ||
 		   subsoniccache_fetching() || subsoniccache_network_wanted() ||
-		   lastfm_network_wanted() || listenbrainz_network_wanted() || ota_busy() || abs_download_busy() ||
+		   listenbrainz_network_wanted() || ota_busy() || abs_download_busy() ||
 		   discover_busy();
 }
 

@@ -9,7 +9,6 @@
 
 #include "src/system/audio/audio.h"
 #include "src/system/device/clock.h"
-#include "src/system/lastfm/lastfm.h"
 #include "src/system/library/library.h"
 #include "src/system/library/listeningstats.h"
 #include "src/system/listenbrainz/listenbrainz.h"
@@ -220,12 +219,10 @@ static void tick_cb(lv_timer_t *timer) {
 	}
 	pthread_mutex_unlock(&play_lock);
 
-	bool lastfm = lastfm_active();
-	bool listenbrainz = listenbrainz_active();
 	// Not gated on a scrobbler: reporting to the YouTube account is its own
 	// switch (being signed in), and the play state above is what it needs.
 	ytmstats_note_play(play.file, play.generation, live && playing, (int)(position + 0.5));
-	if (!lastfm && !listenbrainz) {
+	if (!listenbrainz_active()) {
 		return;
 	}
 	playcount_play_t now = {
@@ -240,12 +237,7 @@ static void tick_cb(lv_timer_t *timer) {
 		.title = live ? play.title : "",
 		.album = live ? play.album : "",
 	};
-	if (lastfm) {
-		lastfm_note_play(&now);
-	}
-	if (listenbrainz) {
-		listenbrainz_note_play(&now);
-	}
+	listenbrainz_note_play(&now);
 }
 
 void playcount_init(void) { lv_timer_create(tick_cb, TICK_MS, NULL); }

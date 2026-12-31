@@ -72,7 +72,6 @@
 #include "src/gui/streaming/streaming.h"
 #include "src/gui/streaming/ytmpage.h"
 #include "src/system/streaming/streamkeys.h"
-#include "src/system/lastfm/lastfm.h"
 #include "src/system/listenbrainz/listenbrainz.h"
 #include "src/system/library/library.h"
 #include "src/system/library/playcount.h"
@@ -2563,9 +2562,6 @@ int main(int argc, char **argv) {
 	ytm_init();
 	audiobookshelf_init();
 	subsonic_init();
-	// Upstream switched Last.fm off for lack of keys; here it stays, it only
-	// does anything once the user's own keys are in streaming-keys.ini.
-	lastfm_init();
 	listenbrainz_init();
 
 	lv_init();
