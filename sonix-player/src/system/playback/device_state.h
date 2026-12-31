@@ -68,6 +68,11 @@ void device_state_restore_file(const char *filepath, double position); // paused
 // step for long.
 void device_state_queue_changed(void);
 
+// Says the queue just restored is not the one on disk -- entries whose files are
+// gone were left out -- so the next save writes the whole list and not only a
+// position in the old one. Writes nothing itself.
+void device_state_queue_differs_from_saved(void);
+
 // The boot-time restore for a queue that was a library list: the handle stands
 // in for the list of paths. Takes ownership of `ix`.
 //

@@ -36,6 +36,7 @@
 #include "src/system/audio/usbaudio.h"
 #include "src/system/audio/audio.h"
 #include "src/system/library/audiobookdb.h"
+#include "src/system/library/cue.h"
 #include "src/system/bluetooth/bluetooth.h"
 #include "src/system/bluetooth/btlog.h"
 #include "src/system/bluetooth/btplayer.h"
@@ -78,6 +79,8 @@
 #include "src/system/library/playcount.h"
 #include "src/system/core/logging.h"
 #include "src/system/playback/audiobook.h"
+#include "src/system/playback/device_state.h"
+#include "src/system/playback/queuerestore.h"
 #include "src/system/playback/playlist.h"
 #include "src/system/library/playlists.h"
 #include "src/system/device/power.h"
@@ -162,22 +165,72 @@ static void host_open_browser_cb(lv_timer_t *timer) {
 }
 #endif
 
+// A track that may be missing from the card and still play: the streaming caches
+// fetch it again when its turn comes. Not something to take out of a queue.
+static bool fetched_on_demand(const char *path) {
+	return ytmcache_owns(path) || qobuzcache_owns(path) || tidalcache_owns(path) || subsoniccache_owns(path) ||
+		   podcastcache_owns(path);
+}
+
+// Whether the file behind a queue entry is there. A track of a cue sheet is a
+// path no file has; the sheet is what has to be there.
+static bool entry_on_card(const char *path) {
+	char file[512];
+	cue_split_path(path, file, sizeof(file));
+	return file[0] && access(file, R_OK) == 0;
+}
+
+static bool entry_usable(const char *path) { return entry_on_card(path) || fetched_on_demand(path); }
+
+static bool list_entry_on_card(int index, void *user) { return entry_on_card(((char **)user)[index]); }
+
+static bool keep_row_path_cb(const char *name, const char *path, const char *artist, void *user) {
+	(void)name;
+	(void)artist;
+	snprintf(user, 512, "%s", path ? path : "");
+	return false;
+}
+
+static bool index_entry_on_card(int index, void *user) {
+	char path[512] = "";
+	library_index_window(user, index, 1, keep_row_path_cb, path);
+	return entry_on_card(path);
+}
+
+// How far from the saved place a library list is searched for a track that is
+// still there. Each step is a query and a stat, on the GUI thread.
+#define RESTORE_REACH 256
+
 // "Remember track", deferred: restoring the remembered track kicks off a cover
 // decode and an audio open, which must not run while the very first frame is
 // still being put together. It is scheduled a moment after the UI has painted.
+//
+// Queue entries whose files are gone are left out. When the remembered track is
+// one of them the nearest one left in the queue comes up instead, from its
+// beginning, and with none left the player starts empty.
+//
 // True when a track was put back.
 static bool restore_saved_track(void) {
 	char saved_track[512];
 	double saved_pos = 0;
-	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos) ||
-		access(saved_track, R_OK) != 0) {
+	if (!library_playback_state_load(saved_track, sizeof(saved_track), &saved_pos)) {
 		return false;
+	}
+	bool track_here = entry_on_card(saved_track);
+	if (!track_here) {
+		// A stream leaves the queue on disk alone (device_state.c), so what is
+		// saved there is not what was playing: nothing to come back to.
+		if (fetched_on_demand(saved_track)) {
+			return false;
+		}
+		fprintf(stderr, "queue: the remembered track is gone: %s\n", saved_track);
+		saved_pos = 0;
 	}
 	// A paused decoder's remembered position can predate a server import.
 	// The per-book checkpoint, not the generic last-track record, is authoritative.
 	char book[512], resume_file[512];
 	double resume_pos;
-	if (audiobookdb_book_for_file(saved_track, book, sizeof(book)) &&
+	if (track_here && audiobookdb_book_for_file(saved_track, book, sizeof(book)) &&
 		audiobook_resume_point(book, resume_file, sizeof(resume_file), &resume_pos) &&
 		access(resume_file, R_OK) == 0) {
 		snprintf(saved_track, sizeof(saved_track), "%s", resume_file);
@@ -195,7 +248,16 @@ static bool restore_saved_track(void) {
 	bool had_query = library_queue_load_query(&spec, &spec_pos);
 	if (had_query) {
 		library_index_t *ix = library_index_open(spec.kind, spec.filter, spec.value, spec.order, spec.desc);
-		if (library_index_count(ix) > 0) {
+		int ix_count = library_index_count(ix);
+		if (ix_count > 0 && !track_here) {
+			spec_pos = queuerestore_start(ix_count, spec_pos, RESTORE_REACH, index_entry_on_card, ix);
+			if (spec_pos < 0) {
+				library_index_close(ix);
+				return false;
+			}
+			library_index_window(ix, spec_pos, 1, keep_row_path_cb, saved_track);
+		}
+		if (ix_count > 0) {
 			// Whatever was added to that queue by hand rides in the same table
 			// the path form uses; here it is a handful of rows, not a library.
 			// Each carries the slot it sat at, so they go back where they were
@@ -203,6 +265,7 @@ static bool restore_saved_track(void) {
 			char **extra = NULL;
 			int *extra_slots = NULL;
 			int extra_count = library_queue_load_extra(&extra, &extra_slots);
+			extra_count = queuerestore_filter(extra, extra_slots, extra_count, NULL, entry_usable);
 			player_restore_index(ix, spec_pos, (const char *const *)extra, extra_slots, extra_count, saved_track,
 								 saved_pos);
 			library_queue_free(extra, extra_count);
@@ -218,15 +281,31 @@ static bool restore_saved_track(void) {
 	char **queue = NULL;
 	int queue_index = 0;
 	bool queue_custom = false;
-	int queue_count = had_query ? 0 : library_queue_load(&queue, &queue_index, &queue_custom);
-	if (queue_count > 0) {
-		player_restore_list((const char *const *)queue, queue_count, queue_index, queue_custom, saved_track, saved_pos);
-		library_queue_free(queue, queue_count);
-		return true;
+	int saved_count = had_query ? 0 : library_queue_load(&queue, &queue_index, &queue_custom);
+	int queue_count = queuerestore_filter(queue, NULL, saved_count, &queue_index, entry_usable);
+	if (queue_count < saved_count) {
+		fprintf(stderr, "queue: %d of %d saved entries are gone and left out\n", saved_count - queue_count, saved_count);
 	}
-
-	player_restore_track(saved_track, saved_pos);
-	return true;
+	if (queue_count > 0 && !track_here) {
+		queue_index = queuerestore_start(queue_count, queue_index, queue_count, list_entry_on_card, queue);
+		if (queue_index >= 0) {
+			snprintf(saved_track, sizeof(saved_track), "%s", queue[queue_index]);
+			track_here = true;
+		}
+	}
+	bool restored = false;
+	if (track_here && queue_count > 0) {
+		player_restore_list((const char *const *)queue, queue_count, queue_index, queue_custom, saved_track, saved_pos);
+		if (queue_count < saved_count) {
+			device_state_queue_differs_from_saved();
+		}
+		restored = true;
+	} else if (track_here) {
+		player_restore_track(saved_track, saved_pos);
+		restored = true;
+	}
+	library_queue_free(queue, queue_count);
+	return restored;
 }
 
 static void restore_track_timer_cb(lv_timer_t *timer) {

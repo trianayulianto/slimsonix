@@ -404,7 +404,8 @@ TEST_BINS = build_tests/test_range_http build_tests/test_direct_opus build_tests
 			build_tests/test_xmltext build_tests/test_streampage_queue \
 			build_tests/test_streampage_prefetch build_tests/test_tubesim \
 			build_tests/test_dacfilter build_tests/test_ytm_auth build_tests/test_ytm_album build_tests/test_ytm_playlist \
-			build_tests/test_ytmcache_file build_tests/test_usb_pin build_tests/test_zipread
+			build_tests/test_ytmcache_file build_tests/test_usb_pin build_tests/test_zipread \
+			build_tests/test_queuerestore
 
 test: $(TEST_BINS)
 	./build_tests/test_stream_output
@@ -433,6 +434,7 @@ test: $(TEST_BINS)
 	./build_tests/test_ytmcache_file
 	./build_tests/test_usb_pin
 	./build_tests/test_zipread
+	./build_tests/test_queuerestore
 	python3 ../scripts/check_languages.py
 
 # The headers are prerequisites so that editing one rebuilds the test, but they
@@ -452,6 +454,11 @@ build_tests/test_dacfilter: tests/test_dacfilter.c src/system/audio/dacfilter.c 
 build_tests/test_usb_pin: tests/test_usb_pin.c src/system/device/usb_pin.c src/system/device/usb_pin.h
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^) -Wl,--wrap=fopen,--wrap=mlock,--wrap=munlock,--wrap=mincore
+
+build_tests/test_queuerestore: tests/test_queuerestore.c src/system/playback/queuerestore.c \
+							   src/system/playback/queuerestore.h
+	@mkdir -p build_tests
+	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
 
 # The inflate comes from the PNG decoder, as in the player.
 build_tests/test_zipread: tests/test_zipread.c src/system/core/zipread.c src/system/core/arena.c \

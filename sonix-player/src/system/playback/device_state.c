@@ -455,6 +455,8 @@ static void queue_persist(void) {
 
 void device_state_queue_changed(void) { queue_persist(); }
 
+void device_state_queue_differs_from_saved(void) { queue_ever_saved = false; }
+
 // One per streaming service plus headroom: four is already twice as many as
 // exist.
 #define PREPARE_CB_MAX 4
