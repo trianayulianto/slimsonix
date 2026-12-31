@@ -22,9 +22,7 @@ void streamturn_acquire(void);
 
 // Takes the turn only when it is free this instant. False when another
 // download holds it -- the caller parks and re-tries instead of blocking, so
-// a stop command (pause/cancel) is never wedged behind somebody else's
-// transfer. The ABS download queue uses this: its pump step must never block
-// (§8.5), and its pause acknowledgement runs without the turn at all.
+// a stop command is never wedged behind somebody else's transfer.
 bool streamturn_try_acquire(void);
 
 // Releases it and wakes a waiter.
@@ -48,13 +46,12 @@ void streamturn_wait_idle(void);
 typedef void (*streamturn_abandon_fn)(void);
 void streamturn_register_abandon(streamturn_abandon_fn fn);
 
-// How many abandon callbacks the linked player registers. The two names are
-// the registrants of this tree: ytmcache and the
-// ABS download queue (§8.3 line 559). The table capacity in streamturn.c
+// How many abandon callbacks the linked player registers: ytmcache is the one
+// registrant of this tree. The table capacity in streamturn.c
 // carries this count plus deliberate margin, and a static assertion holds the
 // two together, so another registrant that forgets to raise either constant
 // fails the build instead of losing its abandon silently at runtime.
-#define STREAMTURN_ABANDON_KNOWN 2
+#define STREAMTURN_ABANDON_KNOWN 1
 
 // How many registrations the table can hold. streamturn.c owns the table and
 // asserts the capacity covers every known registrant (see the header note

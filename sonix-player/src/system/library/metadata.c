@@ -215,8 +215,7 @@ static __thread int description_found_rank;
 // Kept as plain text: publishers paste the store page's HTML into the tag, so
 // the markup is dropped, the common entities are turned back into their
 // characters, and runs of blank lines become one line break. That byte-level
-// policy is the pure helper in description.c, shared with the Audiobookshelf
-// detail parser (§9.4) -- here only the candidate ranks and the thread-local
+// policy is the pure helper in description.c -- here only the candidate ranks and the thread-local
 // ownership of the winner remain.
 static void description_offer(const char *text, size_t len, int rank) {
 	if (!description_wanted || !text || len == 0 || (description_found && rank <= description_found_rank)) {
@@ -2312,9 +2311,9 @@ static void read_sidecar_tags(const char *filepath, song_metadata_t *out) {
 	fclose(f);
 }
 
-// Audiobookshelf descriptions can be several kilobytes and may contain line
+// The descriptions of books the full Sonix downloaded from Audiobookshelf can be several kilobytes and may contain line
 // breaks, so they do not fit the deliberately one-line .tags format. The
-// downloader writes the complete text next to the audio instead. It enters the
+// downloader wrote the complete text next to the audio instead. It enters the
 // same cleaner as embedded DESCRIPTION/COMMENT tags, including HTML removal.
 static void read_sidecar_description(const char *filepath) {
 	if (!description_wanted) return;

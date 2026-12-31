@@ -1,5 +1,4 @@
 #include "wifi.h"
-#include "src/system/streaming/audiobookshelf.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -1272,14 +1271,6 @@ static void poll_status(void) {
 	// RTC cannot be trusted.
 	if (now_online && !was_online) {
 		clock_network_sync();
-		// The link is back mid-session: the connectivity notification that a
-		// toggle carries must reach abs sync and the download queue here too
-		// (§12.3 line 1178: retry on network notification), or a queue job
-		// parked in WAITING_NETWORK would wait out its whole receive timeout
-		// on a link that just returned. Offline transitions are silent here by
-		// design: in-flight requests fail on their own into WAITING_NETWORK,
-		// and re-attempting into a just-dead link would only churn.
-		audiobookshelf_network_changed();
 	}
 }
 
@@ -1419,7 +1410,6 @@ void wifi_init(void) {
 	} else if (g_enabled) {
 		g_enabled = false; // no interface, so the switch must not read as on
 	}
-	audiobookshelf_network_changed();
 }
 
 bool wifi_get_enabled(void) {
@@ -1456,7 +1446,6 @@ static void set_enabled(bool on, bool remember) {
 
 	job_t job = {.type = JOB_POWER, .arg_int = on ? 1 : 0};
 	post_job(&job);
-	audiobookshelf_network_changed();
 }
 
 void wifi_set_enabled(bool on) { set_enabled(on, true); }

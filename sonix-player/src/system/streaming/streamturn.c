@@ -44,17 +44,10 @@ void streamturn_release(void) {
 	pthread_mutex_unlock(&lock);
 }
 
-// Two registrants in this tree -- YTM, the ABS download
-// queue -- with decided margin (see streamturn.h).
-//
-// The abandon table: STREAMTURN_ABANDON_MAX slots for the registrants named
-// in streamturn.h (ytmcache, the ABS download
-// queue) plus decided margin. Formerly exactly four -- which is also exactly
-// how many services register -- so adding a fourth registrant would have
-// silently dropped its abandon (register's overflow was a quiet no-op), and a
-// user tap during a queue download would have waited out the whole file. The
-// capacity is now raised deliberately and pinned to the registrant count by a
-// build-time assertion, so both under-capacity changes fail the build.
+// The abandon table: STREAMTURN_ABANDON_MAX slots for the registrants named in
+// streamturn.h (ytmcache) plus decided margin. The capacity is pinned to the
+// registrant count by a build-time assertion, so a registrant the table cannot
+// hold fails the build instead of having its abandon silently dropped.
 //
 // The table has its own lock: registration comes from the main thread at
 // startup, from the card supervisor thread (inserting a card redoes set_root)

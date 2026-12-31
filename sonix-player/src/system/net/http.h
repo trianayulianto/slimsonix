@@ -35,8 +35,7 @@
 // The active-operation slot (Bob §8.5 line 1028/1157; §8.2 line 463)
 //
 // A caller whose HTTP work sits behind a cancellable command (today: the
-// Audiobookshelf download queue's pause/cancel, whose pause must not wait out
-// a 30 s receive timeout) hands every blocking operation one of these slots.
+// YouTube Music stream, whose stop must not wait out a 30 s receive timeout) hands every blocking operation one of these slots.
 // The op is the `abs_client_op_t` of the spec under its next-wave name: it
 // carries a cancellation flag, a result generation, and a mutex-published
 // active connection, and cancellation wakes the exact blocked read through
@@ -267,8 +266,7 @@ long long http_last_server_time_ms(void);
 // thread, reset by every http_get()/http_request() on the calling thread, like
 // http_last_error(). The deliberate truncation is not a failure (radio
 // playlists rely on their URL arriving first); callers whose whole document
-// matters -- the Audiobookshelf detail parse is the one that must not silently
-// read a cut JSON document -- consult this to tell a bounded cap cut from a
+// matters -- one that must not silently read a cut JSON document -- consult this to tell a bounded cap cut from a
 // server that really sent invalid data.
 bool http_last_truncated(void);
 
@@ -400,7 +398,7 @@ bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs);
 // The authenticated form. `extra_headers` is the same CRLF-terminated list
 // accepted by http_get_ex(); it is repeated after same-origin redirects and
 // dropped if a redirect changes scheme, host or port. Needed for media
-// endpoints such as Audiobookshelf, where the body is too large to buffer.
+// endpoints behind a login, where the body is too large to buffer.
 bool http_stream_open_ex(http_stream_t *st, const char *url, const char *extra_headers, int timeout_secs);
 
 // The same, cancellable. `op` is the caller's active-operation slot: the open

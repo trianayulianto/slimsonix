@@ -51,10 +51,6 @@
 #include "src/gui/shell/iconpack.h"
 #include "src/system/audio/headset.h"
 #include "src/system/input/keymap.h"
-#include "src/system/streaming/abs_cover.h"
-#include "src/system/streaming/abs_profiles.h"
-#include "src/system/streaming/abs_download.h"
-#include "src/system/streaming/audiobookshelf.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
 #include "src/system/streaming/ytmcache.h"
@@ -2526,14 +2522,7 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	// The profile store before the streaming credentials load (§11.6): it
-	// migrates the legacy [audiobookshelf] pair into profile p1 and clears
-	// those keys on success, so audiobookshelf_init() reads what is actually
-	// authoritative. It reads SONIX_AUDIOBOOKSHELF_PROFILES itself for host
-	// and test injection; on the device the fixed userdata path applies.
-	abs_profiles_init();
 	ytm_init();
-	audiobookshelf_init();
 
 	lv_init();
 
@@ -2769,42 +2758,6 @@ int main(int argc, char **argv) {
 
 		// And the radio's own: the starred stations and the last few played.
 		radio_store_open(db_root);
-
-		// §8.5 main.c row: the Audiobookshelf download queue starts here, at
-		// the same lifecycle boundary as the storage it shares -- not from any
-		// stream/settings page, which would order it after the very first
-		// frame and after every other card database. With the real media ops
-		// and the worker enabled it is fully live this early: a job left
-		// QUEUED by the last session resumes before the interface has drawn
-		// anything, exactly like the scan and the caches, and every page that
-		// enqueues later on finds the queue already running.
-		//
-		// The root is the card itself, not the library databases' fallback:
-		// their /tmp park exists so a READ-ONLY card keeps browsing, while
-		// the queue needs the card for both halves of its contract -- the
-		// durable intent database AND the media it writes there. init refuses
-		// when the card cannot host it, the queue stays disarmed, and every
-		// entry point reports "not available" until a card-attach re-init.
-		abs_download_config_t queue_cfg = {
-			.sd_root = gui_cfg.sd_root_path,
-			.ops = audiobookshelf_queue_media_ops(),
-			.enable_worker_thread = true,
-		};
-		if (!abs_download_init(&queue_cfg)) {
-			// One unstartable queue must not take the player's boot down with
-			// it: init disarms, every entry point reports "not available"
-			// until a reopen (a re-init after quiesce, or the next card-attach)
-			// can repair it, and the device keeps everything else it has.
-			fprintf(stderr, "main: the Audiobookshelf download queue did not start on %s\n",
-					gui_cfg.sd_root_path);
-		}
-		// §8.3 line 556: with the queue armed (or after any card-attach
-		// re-init below), every completed Audiobooks scan runs the queue's
-		// import coordinator from the scan-completion notification — DONE
-		// rows carry their own resume values, so nothing imports from a page
-		// or a shared pending-import cell. Idempotent; registered once for
-		// the process lifetime.
-		audiobookshelf_queue_import_install();
 	}
 
 	// TLS, so an https:// station can be opened at all. Warmed up here rather
@@ -2820,20 +2773,6 @@ int main(int argc, char **argv) {
 	// cache and the code that cleans it must agree on one root.
 	const char *card_root = storage_sd_root();
 	ytmcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-	// §9.3: the authenticated Audiobookshelf cover cache lives beside the
-	// other streaming caches, on the same card with the same lifecycle.
-#ifdef HOST_BUILD
-	// The simulator's card is gui_cfg.sd_root_path (SONIX_SD_ROOT); the device
-	// mount candidate /mnt/sd_0 that storage_sd_root() resolves is never
-	// attached on the host, so pointing the cache there failed every cover
-	// fetch's directory creation and every GUI smoke silently ran text-only
-	// detail covers. On the device the two are the same (see how gui_cfg is
-	// filled in above), so this branch differs from the device one only on
-	// the simulator -- which is the point.
-	abs_cover_set_root(gui_cfg.sd_root_path);
-#else
-	abs_cover_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-#endif
 	// Rows pointing into the stream caches are dropped once at boot: a cache
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.
@@ -3103,18 +3042,6 @@ int main(int argc, char **argv) {
 			gui_post_service();
 		}
 	}
-
-	// The loop exit is the host simulator's stop path (on the device the
-	// power goes while the process is still running), so this is the formal
-	// matching shutdown boundary for the queue lifecycle opened at the DB
-	// block above: the worker acknowledges and joins, the queue database
-	// closes, and nothing of the queue keeps running into process exit --
-	// the same teardown card_databases_detach() and storage_export() run on
-	// their paths (§8.5). Idempotent and safe when the queue was never
-	// armed, or was already taken down by a card detach; a killed process
-	// loses this step by definition, which is what the §8.2 recovery table
-	// is for.
-	abs_download_quiesce_storage();
 
 	printf("\n");
 

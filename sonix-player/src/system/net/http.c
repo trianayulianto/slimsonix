@@ -1257,7 +1257,7 @@ static bool stream_open_impl(http_stream_t *st, const char *url, const char *ext
 		} else {
 			snprintf(next, sizeof(next), "%s", location);
 		}
-		// Bearer credentials belong to the original server. Audiobookshelf may
+		// Bearer credentials belong to the original server. It may
 		// redirect media to object storage; follow it, but never disclose its
 		// Authorization header to a different origin.
 		if (!url_same_origin(current, next)) hop_headers = NULL;

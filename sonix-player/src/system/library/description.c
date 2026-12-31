@@ -2,9 +2,7 @@
 
 // The shared description→plain-text policy (see description.h). Pure and
 // allocation-free on purpose: metadata.c owns the candidate ranks and the
-// thread-local offer state, the ABS detail parser owns its caller-owned
-// model, and both call this file for every byte-level decision so remote and
-// local ingestion can never disagree.
+// thread-local offer state and calls this file for every byte-level decision.
 
 #include <ctype.h>
 #include <stdbool.h>

@@ -3,8 +3,7 @@
 
 #include <stddef.h>
 
-// The description cleanup the audiobook library and the Audiobookshelf detail
-// page share (spec §9.1/§9.3/§9.4). Publishers paste the store page's HTML
+// The description cleanup the audiobook library uses. Publishers paste the store page's HTML
 // into a description, so the policy is one place, pure and allocation-free:
 //
 //   * HTML markup is dropped -- it is never rendered as LVGL markup and never
@@ -31,8 +30,8 @@
 // usable survived).
 size_t description_from_html(const char *text, size_t len, char *out, size_t out_size);
 
-// The same newline/control policy for already-plain text (ABS sends
-// `descriptionPlain` pre-cleaned): '<' and '&' are kept literally, because
+// The same newline/control policy for already-plain text (a
+// `descriptionPlain` arrives pre-cleaned): '<' and '&' are kept literally, because
 // plain prose is free to contain them ("a < b", "Rock & Roll").
 size_t description_from_plain(const char *text, size_t len, char *out, size_t out_size);
 

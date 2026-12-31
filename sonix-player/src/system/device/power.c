@@ -26,7 +26,6 @@
 #include "src/system/playback/device_state.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/remote/sonixlink.h"
-#include "src/system/streaming/abs_download.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/device/adb.h"
 #include "src/system/library/library.h"
@@ -668,7 +667,7 @@ static bool wifi_in_use(void) {
 		   sonixlink_get_enabled() ||
 		   wifitransfer_get_enabled() ||
 		   ytmcache_downloading_id() > 0 || ytmcache_network_wanted() ||
-		   ota_busy() || abs_download_busy();
+		   ota_busy();
 }
 
 // Pushes the next suspend attempt out by the anti-hammer delay. A radio that has
@@ -724,7 +723,7 @@ static bool player_is_busy(bool playing, uint32_t input_idle) {
 		   audiobookdb_scan_running() || wifitransfer_running() ||
 		   sonixlink_is_connected() || // a phone driving the player, not a switch left on
 		   ytmcache_downloading_id() > 0 ||
-		   ota_busy() || abs_download_busy(); // a firmware update being fetched
+		   ota_busy(); // a firmware update being fetched
 }
 
 static void park_bluetooth_now(void) {

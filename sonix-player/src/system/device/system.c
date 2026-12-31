@@ -38,9 +38,6 @@
 #include "src/system/input/hookclicks.h"
 #include "src/system/input/keymap.h"
 #include "src/system/core/panel.h"
-#include "src/system/streaming/abs_cover.h"
-#include "src/system/streaming/abs_download.h"
-#include "src/system/streaming/audiobookshelf.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/library/playcount.h"
@@ -885,21 +882,6 @@ static void card_databases_detach(void) {
 	device_state_note_storage_gone();
 	audio_stop();
 
-	// §8.5, this wave: before any card database closes and before the mount is
-	// taken down, the download queue is asked for quiescence: the active media
-	// op is woken through its slot, the worker acknowledges, and the queue's
-	// database closes beside the others. Nothing held along this path is a
-	// lock the waiting worker or its acknowledgement needs (the engine releases
-	// its own queue mutex across the join; card_lock, taken by our callers, is
-	// a card-state mutex the worker never touches -- not a UI or SQLite lock).
-	// On the card-reopen path card_databases_attach() re-arms the queue, so no
-	// snapshot from before the removal can survive the cycle.
-	abs_download_quiesce_storage();
-
-	// §8.5, §9.3: the cover cache refuses new work beside the queue -- the
-	// card's .local tree is going away under every in-flight or fresh fetch.
-	abs_cover_quiesce();
-
 	logging_suspend_for_usb(); // closes the on-card log file
 	btlog_card_release();
 	playcount_flush(); // listening time not yet written to the statistics
@@ -926,24 +908,6 @@ static void card_databases_attach(const char *root) {
 	snprintf(path, sizeof(path), "%.*s/.local/audiobooks.db", room, root);
 	audiobookdb_open(path);
 
-	// §8.5 line 561: the queue comes back with the card, re-armed the same
-	// way boot arms it (real media ops, worker on) and with a bumped card
-	// generation, so any response or snapshot that raced the removal belongs
-	// to a generation nobody accepts any more. Started after the audiobook
-	// database it resets acknowledgement through; a card whose queue database
-	// is unusable arms nothing and reports through the engine instead
-	// (init fails loudly in the log, the device carries on).
-	{
-		abs_download_config_t queue_cfg = {
-			.sd_root = root,
-			.ops = audiobookshelf_queue_media_ops(),
-			.enable_worker_thread = true,
-		};
-		if (!abs_download_init(&queue_cfg)) {
-			fprintf(stderr, "abs-download: the queue did not reopen with the card at %s\n", root);
-		}
-	}
-
 	// The card may have been written somewhere else while it was out: looked
 	// over in the background, as soon as the index is open.
 	library_card_returned(root);
@@ -960,7 +924,6 @@ static void card_databases_attach(const char *root) {
 	peq_presets_set_dir(root);
 	mseb_presets_set_dir(root);
 	ytmcache_set_root(root);
-	abs_cover_set_root(root); // §9.3: the cover cache reattaches with the card
 
 	// The log, from the setting rather than from a remembered flag: a flag does
 	// not survive two remove events, and a failed reopen consumes it for good.
