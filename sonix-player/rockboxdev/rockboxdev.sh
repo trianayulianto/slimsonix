@@ -110,10 +110,21 @@ version_lt() {
     [ "$1" = "$ltver" ] && true || false
 }
 
+# A server can answer 200 with a web page instead of the archive (zlib.net has
+# done so to a GitHub runner), and curl calls that a success. Reading the whole
+# archive catches it, and a truncated file too.
+archive_ok() {
+    case "$1" in
+        *.gz)  gzip -t "$1" ;;
+        *.bz2) bzip2 -t "$1" ;;
+        *.xz)  xz -t "$1" ;;
+    esac 2>/dev/null
+}
+
 getfile_ex() {
     local out_file="$dlwhere/$1"
     local srv_file="$2"
-    if test -f $out_file; then
+    if test -f "$out_file" && archive_ok "$out_file"; then
         echo "ROCKBOXDEV: Skipping download of $1 (already exists)"
         return
     fi
@@ -139,8 +150,12 @@ getfile_ex() {
     for url in "$@"; do
         echo "ROCKBOXDEV: try $url/$srv_file"
         if $tool "$out_file" "$url/$srv_file"; then
-            return
+            if archive_ok "$out_file"; then
+                return
+            fi
+            echo "ROCKBOXDEV: $url did not send a valid archive"
         fi
+        rm -f "$out_file"
     done
     echo "ROCKBOXDEV: couldn't download the file!"
     exit 1
@@ -459,7 +474,8 @@ build_hiby_toolchain() {
 
     # 8. zlib (skip --disable-docs because it's unsupported)
     getfile_ex "zlib-$zlib_ver.tar.gz" "zlib-$zlib_ver.tar.gz" \
-        "https://www.zlib.net/fossils"
+        "https://www.zlib.net/fossils" \
+        "https://github.com/madler/zlib/releases/download/v$zlib_ver"
     extract "zlib-$zlib_ver"
     CHOST=$target prefix="/usr" \
     buildtool "zlib" "$zlib_ver" "" "" "install DESTDIR=$sysroot"
