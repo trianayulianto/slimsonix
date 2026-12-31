@@ -2,6 +2,16 @@
 
 Entry point for coding agents working on Sonix for the AP80 (HiBy AP80 2.0).
 
+<!-- tca-scratchpad:start -->
+## Scratchpad
+
+Semua file sementara agent — script probe, fixture, sandbox, log percobaan,
+catatan riset — ditaruh di `tmp/scratchpad/`, bukan di scratchpad harness dan
+bukan langsung di `tmp/`. `lib/` untuk yang dipakai ulang (wajib punya baris di
+`tmp/scratchpad/README.md`), `once/{YYMMDD}-{slug}/` untuk sekali pakai.
+Operasi: `/tca-scratchpad` (init, add, promote, list, sweep).
+<!-- tca-scratchpad:end -->
+
 ## What this repo is
 
 - `sonix-player/` — the C player: LVGL UI, audio pipeline, streaming providers,
