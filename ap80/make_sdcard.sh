@@ -38,7 +38,7 @@ fi
 # The release asset, zipped with Python: names like Čeština.ini get the UTF-8
 # flag, so Windows' own unzip and the updater in Sonix read them right.
 # (Info-ZIP on Linux stores the bytes without the flag; Windows then garbles them.)
-python3 - "$out" "$out/../sonix-ap80-sdcard.zip" <<'PY'
+python3 - "$out" "$out/../slimsonix-sdcard.zip" <<'PY'
 import os, sys, zipfile
 src, dst = sys.argv[1], os.path.abspath(sys.argv[2])
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
@@ -73,4 +73,4 @@ if private:
 PY
 
 echo "Done. Copy the contents of $out to the root of the SD card."
-echo "Release asset: $(cd "$out/.." && pwd)/sonix-ap80-sdcard.zip"
+echo "Release asset: $(cd "$out/.." && pwd)/slimsonix-sdcard.zip"

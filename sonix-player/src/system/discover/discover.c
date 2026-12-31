@@ -21,7 +21,7 @@
 #ifndef DISCOVER_API
 #define DISCOVER_API "https://api.deezer.com"
 #endif
-#define AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/Fos4ity/sonix-ap80 )\r\n"
+#define AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/trianayulianto/slimsonix )\r\n"
 #define TIMEOUT_SECS 15
 #define BODY_LIMIT (512 * 1024)
 

@@ -7,4 +7,4 @@ Hidizs AP80 Pro Max writes your last choice into this folder (rb_bl_mode.txt).
 Without the folder it keeps that choice in sonix/ instead, so you can delete
 this file or the whole folder if you do not use Rockbox.
 
-Sonix for the AP80 Pro Max: https://github.com/Fos4ity/sonix-ap80
+Sonix for the AP80 Pro Max: https://github.com/trianayulianto/slimsonix

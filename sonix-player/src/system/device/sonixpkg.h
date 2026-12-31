@@ -10,8 +10,8 @@
 // There the "firmware" the update card offers is not the HiBy OS image -- that
 // is flashed by hand, never from here -- but the SD card package published on
 // the project's GitHub releases: a zip with `sonix.sh` and the `sonix/` folder.
-// ota.c finds and downloads it (tag "ap80-v<version>", asset
-// "sonix-ap80-sdcard.zip", SHA-256 from GitHub's asset digest), and this file
+// ota.c finds and downloads it (tag "slim-v<version>", asset
+// "slimsonix-sdcard.zip", SHA-256 from GitHub's asset digest), and this file
 // puts it on the card:
 //
 //   1. every file of the package is compared with the one on the card (size and
@@ -27,12 +27,13 @@
 // Nothing on the card is deleted; the old files can be put back by hand.
 
 // The version of the SD card package this binary belongs to. The release tag
-// is "ap80-v" followed by it; bump it together with the tag.
-#define SONIXPKG_VERSION "2.1.2"
+// is "slim-v" followed by it; bump it together with the tag. The prefix differs
+// from the full Sonix's "ap80-v" on purpose: its releases are never an update here.
+#define SONIXPKG_VERSION "1.0.0"
 
-#define SONIXPKG_REPO "Fos4ity/sonix-ap80"
-#define SONIXPKG_TAG_PREFIX "ap80-v"
-#define SONIXPKG_ASSET "sonix-ap80-sdcard.zip"
+#define SONIXPKG_REPO "trianayulianto/slimsonix"
+#define SONIXPKG_TAG_PREFIX "slim-v"
+#define SONIXPKG_ASSET "slimsonix-sdcard.zip"
 
 // True when Sonix runs from its folder on the card beside the stock firmware:
 // updates then mean this package, and the firmware-from-card path is closed.

@@ -58,7 +58,7 @@ static enum { PHASE_NONE, PHASE_CHECK, PHASE_DOWNLOAD, PHASE_INSTALL, PHASE_AUTO
 // Sonix updating itself instead of the firmware (sonixpkg.h).
 static bool package_mode(void) { return sonixpkg_active(); }
 
-// The release's version as people say it: "1.1", not the tag "ap80-v1.1".
+// The release's version as people say it: "1.1", not the tag "slim-v1.1".
 static const char *release_version(void) {
 	const char *tag = ota_release()->tag;
 	size_t plen = strlen(SONIXPKG_TAG_PREFIX);

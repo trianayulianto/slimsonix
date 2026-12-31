@@ -2,7 +2,7 @@
 
 Everything here is built from source. You supply the firmware file yourself.
 If you only want to install, use the ready-made files on the
-[Releases](https://github.com/Fos4ity/sonix-ap80/releases) page instead.
+[Releases](https://github.com/trianayulianto/slimsonix/releases) page instead.
 
 ## 1. The player
 
@@ -111,16 +111,16 @@ Sonix updates itself from this repository's releases
 It only does so when it runs from the card beside HiBy OS (`/usr/bin/hiby_player`
 exists and the program is `<card>/sonix/sonix_player`). For a release:
 
-1. Set `SONIXPKG_VERSION` in `sonixpkg.h` to the new version, e.g. `"2.0"`, and build.
-2. Tag it `ap80-v2.0`. Releases marked *pre-release* or *draft* are ignored.
-3. Attach the card package under exactly this name: `sonix-ap80-sdcard.zip`
+1. Set `SONIXPKG_VERSION` in `sonixpkg.h` to the new version, e.g. `"1.0.1"`, and build.
+2. Tag it `slim-v1.0.1`. Releases marked *pre-release* or *draft* are ignored.
+3. Attach the card package under exactly this name: `slimsonix-sdcard.zip`
    (made by `make_sdcard.sh`, zipped from inside the output folder so that
    `sonix.sh` and `sonix/` are at the top of the zip). GitHub's SHA-256 digest of
    the asset is required; assets uploaded since mid-2025 have one.
 
 Only `sonix.sh` and files under `sonix/` are installed; anything else in the zip is
 ignored. To test against a real release without a new one, run with
-`SONIX_UPDATE_FAKE_VERSION=1.0`; `SONIX_UPDATE_ROOT=<folder with sonix/ and
+`SONIX_UPDATE_FAKE_VERSION=0.9`; `SONIX_UPDATE_ROOT=<folder with sonix/ and
 sonix.sh>` makes the simulator act as if it ran from that card, and `[update]
 repo = owner/name` in `device_config.ini` points it at another fork.
 

@@ -16,12 +16,12 @@
 #ifndef MUSICBRAINZ_API
 #define MUSICBRAINZ_API "https://musicbrainz.org/ws/2"
 #endif
-#define MB_AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/Fos4ity/sonix-ap80 )\r\n" \
+#define MB_AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/trianayulianto/slimsonix )\r\n" \
 				 "Accept: application/json\r\n"
 #ifndef COVERART_API
 #define COVERART_API "https://coverartarchive.org"
 #endif
-#define CA_AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/Fos4ity/sonix-ap80 )\r\n"
+#define CA_AGENT "User-Agent: Sonix/" SONIXPKG_VERSION " ( https://github.com/trianayulianto/slimsonix )\r\n"
 #define CA_MAX_BYTES (4 * 1024 * 1024)
 #define MB_TIMEOUT_SECS 20
 #define MB_ATTEMPTS 3
