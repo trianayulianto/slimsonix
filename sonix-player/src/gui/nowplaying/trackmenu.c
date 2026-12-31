@@ -1,5 +1,4 @@
 #include "trackmenu.h"
-#include "src/gui/streaming/discoverpage.h"
 #include "src/gui/shell/scrolltext.h"
 
 #include <stdint.h>
@@ -1845,13 +1844,6 @@ static void find_tags_cb(void *user) {
 	tagsearch_start();
 }
 
-static void similar_cb(void *user) {
-	(void)user;
-	player_sheet_close(false);
-	discoverpage_open(true);
-	switcher_set_player_return(discoverpage_screen());
-}
-
 static void rate_cb(void *user) {
 	(void)user;
 	device_state_t state;
@@ -1900,7 +1892,6 @@ void trackmenu_open(lv_obj_t *anchor) {
 		{"show_album", open_album_cb, NULL},
 		{"details", open_details_cb, NULL},
 		{"tags_find", find_tags_cb, NULL},
-		{"discover_similar", similar_cb, NULL},
 		{"settings", open_settings_cb, NULL},
 	};
 	static const popover_item_t ITEMS_PODCAST[] = {
@@ -1910,7 +1901,6 @@ void trackmenu_open(lv_obj_t *anchor) {
 		{"trackmenu_show_podcast", open_album_cb, NULL},
 		{"details", open_details_cb, NULL},
 		{"tags_find", find_tags_cb, NULL},
-		{"discover_similar", similar_cb, NULL},
 		{"settings", open_settings_cb, NULL},
 	};
 
@@ -1927,14 +1917,9 @@ void trackmenu_open(lv_obj_t *anchor) {
 		podcast ? (int)(sizeof(ITEMS_PODCAST) / sizeof(ITEMS_PODCAST[0])) : (int)(sizeof(ITEMS) / sizeof(ITEMS[0]));
 	_Static_assert(sizeof(ITEMS) == sizeof(ITEMS_PODCAST), "items[] holds either list");
 	popover_item_t items[sizeof(ITEMS) / sizeof(ITEMS[0])];
-	bool has_artist = state.metadata.artist[0] && !state.live;
 	int n = 0;
 	for (int i = 0; i < source_count; i++) {
 		if (source[i].action == add_to_playlist_cb && playlists_card_folder_mode() && !streamed) {
-			continue;
-		}
-		// Similar artists need an artist to start from.
-		if (source[i].action == similar_cb && !has_artist) {
 			continue;
 		}
 		// Only a file on the card has tags to correct, or stars kept for it.

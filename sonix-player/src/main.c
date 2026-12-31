@@ -18,7 +18,6 @@
 #include <unistd.h>
 #include <errno.h>
 
-#include "src/gui/streaming/discoverpage.h"
 #include "src/gui/nowplaying/cover.h"
 #include "src/system/audio/waveform.h"
 #include "src/gui/fonts/fonts.h"
@@ -2289,14 +2288,6 @@ static void test_screen_cb(lv_timer_t *t) {
 			return;
 		}
 		fprintf(stderr, "test: no screen %s\n", sym);
-	}
-	if (which && strncmp(which, "discover", 8) == 0) {
-		// SONIX_TEST_PLAY=<file> starts a track first, for the "now playing" side.
-		if (getenv("SONIX_TEST_PLAY")) {
-			device_state_play_file(getenv("SONIX_TEST_PLAY"));
-		}
-		discoverpage_open(strcmp(which, "discover_like") == 0);
-		return;
 	}
 	if (which && strcmp(which, "ytm") == 0) {
 		switch_screen(ytm_screen);
