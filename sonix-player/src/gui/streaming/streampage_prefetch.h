@@ -6,7 +6,7 @@
 #include <stdint.h>
 #include <pthread.h>
 
-// Background prefetch scheduling for the Qobuz and YouTube Music pages.
+// Background prefetch scheduling for the streaming pages (YouTube Music).
 //
 // One instance per page: its own mutex, condition variable and detached worker.
 // The shared part is the state machine -- lazy start, wake, the 4-second

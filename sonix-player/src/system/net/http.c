@@ -796,7 +796,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 	// HTTP/1.0: a 1.0 request may not be answered with a chunked body, so the
 	// common case stays simple. Chunked is handled below anyway, because
 	// "may not" and "does not" are different things once a proxy is involved.
-	// The extra headers are for Qobuz, which wants the app credentials there.
+	// The extra headers are for services that want their credentials there.
 	// They arrive already CRLF-terminated, one per line.
 	char host_header[300];
 	host_header_value(u, host_header, sizeof(host_header));

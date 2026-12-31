@@ -27,7 +27,6 @@
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/streaming/abs_download.h"
-#include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/device/adb.h"
@@ -651,12 +650,12 @@ static bool streaming_playback_active(void) {
 	if (!path[0]) {
 		return false;
 	}
-	return qobuzcache_owns(path) || ytmcache_owns(path);
+	return ytmcache_owns(path);
 }
 
 // Whether the network is the point rather than an idle drain: SonixLink
 // waiting to be found, a browser halfway through an upload, a station
-// streaming, or a Qobuz/YTM/Subsonic fetch.
+// streaming, or a YTM/Subsonic fetch.
 //
 // The *_network_wanted() halves matter as much as the downloading ones: between
 // the end of one track and the first bytes of the next there is an HTTPS request
@@ -668,8 +667,7 @@ static bool wifi_in_use(void) {
 	// teardown it did not expect.
 	return wifi_busy() || wifi_scan_running() || streaming_playback_active() ||
 		   sonixlink_get_enabled() ||
-		   wifitransfer_get_enabled() || qobuzcache_downloading_id() > 0 ||
-		   qobuzcache_network_wanted() ||
+		   wifitransfer_get_enabled() ||
 		   ytmcache_downloading_id() > 0 || ytmcache_network_wanted() ||
 		   subsoniccache_fetching() || subsoniccache_network_wanted() ||
 		   ota_busy() || abs_download_busy();
@@ -727,7 +725,7 @@ static bool player_is_busy(bool playing, uint32_t input_idle) {
 		   library_scan_running() ||			   // a scan, which is also writing to the card
 		   audiobookdb_scan_running() || wifitransfer_running() ||
 		   sonixlink_is_connected() || // a phone driving the player, not a switch left on
-		   qobuzcache_downloading_id() > 0 || ytmcache_downloading_id() > 0 ||
+		   ytmcache_downloading_id() > 0 ||
 		   subsoniccache_fetching() ||
 		   ota_busy() || abs_download_busy(); // a firmware update being fetched
 }
@@ -1257,7 +1255,6 @@ void power_shutdown(void) {
 	// Streamed and downloaded tracks are transient and must not survive a
 	// power cycle: without this the hidden folders carry a gigabyte of files
 	// the user never put there and will not listen to again.
-	qobuzcache_clear_on_exit();
 	ytmcache_clear_on_exit();
 
 	// Dark the panel first: `poweroff` goes through init's shutdown hooks,

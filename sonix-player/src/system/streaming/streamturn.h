@@ -13,10 +13,9 @@
 // playback reads from it.
 //
 // The turn belongs to the device and not to a service: one network, one card,
-// one core. Separate counters in qobuzcache and ytmcache would allow exactly
-// what the rule prevents -- a Qobuz track and a YTM track downloading at once
-// because neither knows about the other, which happens with a mixed queue or
-// when one service's prefetch starts while the other is still finishing.
+// one core. A counter of its own in every downloader would allow exactly
+// what the rule prevents -- two of them downloading at once
+// because neither knows about the other.
 
 // Takes the turn, waiting until it is free. Call from a worker thread.
 void streamturn_acquire(void);
@@ -49,13 +48,13 @@ void streamturn_wait_idle(void);
 typedef void (*streamturn_abandon_fn)(void);
 void streamturn_register_abandon(streamturn_abandon_fn fn);
 
-// How many abandon callbacks the linked player registers. The three names are
-// the registrants of this tree: qobuzcache, ytmcache and the
+// How many abandon callbacks the linked player registers. The two names are
+// the registrants of this tree: ytmcache and the
 // ABS download queue (§8.3 line 559). The table capacity in streamturn.c
 // carries this count plus deliberate margin, and a static assertion holds the
-// two together, so a fourth registrant that forgets to raise either constant
+// two together, so another registrant that forgets to raise either constant
 // fails the build instead of losing its abandon silently at runtime.
-#define STREAMTURN_ABANDON_KNOWN 3
+#define STREAMTURN_ABANDON_KNOWN 2
 
 // How many registrations the table can hold. streamturn.c owns the table and
 // asserts the capacity covers every known registrant (see the header note

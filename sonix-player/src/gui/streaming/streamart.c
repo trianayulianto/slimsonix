@@ -12,8 +12,9 @@
 #include "src/system/core/md5.h"
 #include "src/system/core/utils.h"
 
-// The name is from when only Qobuz used this. It stays, so the covers already on
-// the card are found again.
+// The name is a leftover from a service that is gone. It stays, so the covers
+// already on the card are found again. ytmcache.c empties the same directory on
+// the way out (its art_name).
 #define ART_DIR ".local/qobuz-art"
 #define ART_TIMEOUT_SECS 15
 // Four megabytes: room for a 3000x3000 cover.
@@ -50,7 +51,7 @@ void streamart_set_root(const char *sd_root) {
 }
 
 // The cache file is named after the MD5 of the URL. The name inside the URL is
-// no good: Qobuz reuses it across the different sizes of the same album, and a
+// no good: a service may reuse it across the different sizes of one album, and a
 // URL fragment is not a valid file name.
 static bool art_path(const char *url, char *out, size_t size) {
 	pthread_mutex_lock(&lock);
@@ -148,7 +149,7 @@ static void *worker_main(void *arg) {
 	(void)arg;
 	// Background priority like every other worker: a list thumbnail is not
 	// worth a dropped UI frame.
-	thread_be_background("qobuz art");
+	thread_be_background("stream art");
 
 	pthread_mutex_lock(&lock);
 	for (;;) {

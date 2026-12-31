@@ -79,7 +79,7 @@ static void fake_set_protected(void *user, const char *const *paths, int count) 
 
 static bool fake_owns(void *user, const char *path) {
 	(void)user;
-	return strncmp(path, "/qobuz/", 7) == 0;
+	return strncmp(path, "/owned/", 7) == 0;
 }
 
 static long fake_track_id(void *user, const char *path) {
@@ -151,17 +151,17 @@ static int failures;
 		}                                                                                                          \
 	} while (0)
 
-// A shuffled mixed queue: current is a Qobuz track, one YTM and one local
-// path sit inside the window, and only the later Qobuz track is missing.
+// A shuffled mixed queue: current is an owned track, one YTM and one local
+// path sit inside the window, and only the later owned track is missing.
 static void test_shuffled_mixed(void) {
 	fake_t f;
 	fake_reset(&f);
 	f.count = 5;
 	f.current = 1;
 	add_row(&f, 0, "/local/zero.flac", 0, false);
-	add_row(&f, 1, "/qobuz/11.flac", 11, true);
+	add_row(&f, 1, "/owned/11.flac", 11, true);
 	add_row(&f, 2, "/ytm/99.flac", 99, false);
-	add_row(&f, 3, "/qobuz/13.flac", 13, false);
+	add_row(&f, 3, "/owned/13.flac", 13, false);
 	add_row(&f, 4, "/local/four.flac", 0, false);
 
 
@@ -173,9 +173,9 @@ static void test_shuffled_mixed(void) {
 
 	CHECK(f.protected_calls == 1);
 	CHECK(f.protected_count == 4);
-	CHECK(strcmp(f.protected_paths[0], "/qobuz/11.flac") == 0);
+	CHECK(strcmp(f.protected_paths[0], "/owned/11.flac") == 0);
 	CHECK(strcmp(f.protected_paths[1], "/ytm/99.flac") == 0);
-	CHECK(strcmp(f.protected_paths[2], "/qobuz/13.flac") == 0);
+	CHECK(strcmp(f.protected_paths[2], "/owned/13.flac") == 0);
 	CHECK(strcmp(f.protected_paths[3], "/local/four.flac") == 0);
 	CHECK(f.want_calls == 1);
 	CHECK(f.want_id == 13);
@@ -190,10 +190,10 @@ static void test_window_miss(void) {
 	f.count = 5;
 	f.current = 0;
 	add_row(&f, 0, "/local/zero.flac", 0, false);
-	add_row(&f, 1, "/qobuz/21.flac", 21, true);
+	add_row(&f, 1, "/owned/21.flac", 21, true);
 	add_row(&f, 2, "/local/two.flac", 0, false);
-	add_row(&f, 3, "/qobuz/22.flac", 22, false);
-	add_row(&f, 4, "/qobuz/23.flac", 23, false);
+	add_row(&f, 3, "/owned/22.flac", 22, false);
+	add_row(&f, 4, "/owned/23.flac", 23, false);
 
 
 	streampage_queue_ops_t ops = OPS;
@@ -215,9 +215,9 @@ static void test_library(void) {
 	f.waiting = true;
 	f.count = 3;
 	f.current = 1;
-	add_row(&f, 0, "/qobuz/31.flac", 31, false);
-	add_row(&f, 1, "/qobuz/32.flac", 32, false);
-	add_row(&f, 2, "/qobuz/33.flac", 33, false);
+	add_row(&f, 0, "/owned/31.flac", 31, false);
+	add_row(&f, 1, "/owned/32.flac", 32, false);
+	add_row(&f, 2, "/owned/33.flac", 33, false);
 
 
 	streampage_queue_ops_t ops = OPS;
@@ -243,8 +243,8 @@ static void test_transfer(void) {
 	f.waiting = true;
 	f.count = 3;
 	f.current = 0;
-	add_row(&f, 0, "/qobuz/41.flac", 41, false);
-	add_row(&f, 1, "/qobuz/42.flac", 42, false);
+	add_row(&f, 0, "/owned/41.flac", 41, false);
+	add_row(&f, 1, "/owned/42.flac", 42, false);
 	add_row(&f, 2, "/local/two.flac", 0, false);
 
 
@@ -269,9 +269,9 @@ static void test_stale_wait(void) {
 	f.waiting = true;
 	f.count = 3;
 	f.current = 1;
-	add_row(&f, 0, "/qobuz/51.flac", 51, true);
+	add_row(&f, 0, "/owned/51.flac", 51, true);
 	add_row(&f, 1, "/local/one.flac", 0, false);
-	add_row(&f, 2, "/qobuz/52.flac", 52, true);
+	add_row(&f, 2, "/owned/52.flac", 52, true);
 
 
 	streampage_queue_ops_t ops = OPS;
@@ -293,7 +293,7 @@ static void test_live_wait(void) {
 	f.waiting = true;
 	f.count = 1;
 	f.current = 0;
-	add_row(&f, 0, "/qobuz/61.flac", 61, true);
+	add_row(&f, 0, "/owned/61.flac", 61, true);
 
 
 	streampage_queue_ops_t ops = OPS;
@@ -314,8 +314,8 @@ static void test_no_tracks(void) {
 	f.have_tracks = false;
 	f.count = 2;
 	f.current = 0;
-	add_row(&f, 0, "/qobuz/71.flac", 71, false);
-	add_row(&f, 1, "/qobuz/72.flac", 72, false);
+	add_row(&f, 0, "/owned/71.flac", 71, false);
+	add_row(&f, 1, "/owned/72.flac", 72, false);
 
 
 	streampage_queue_ops_t ops = OPS;
@@ -336,14 +336,14 @@ static void test_independent_instances(void) {
 	fake_reset(&b);
 	a.count = 3;
 	a.current = 0;
-	add_row(&a, 0, "/qobuz/a1.flac", 101, false);
-	add_row(&a, 1, "/qobuz/a2.flac", 102, false);
-	add_row(&a, 2, "/qobuz/a3.flac", 103, false);
+	add_row(&a, 0, "/owned/a1.flac", 101, false);
+	add_row(&a, 1, "/owned/a2.flac", 102, false);
+	add_row(&a, 2, "/owned/a3.flac", 103, false);
 	b.count = 3;
 	b.current = 2;
-	add_row(&b, 0, "/qobuz/b0.flac", 200, false);
-	add_row(&b, 1, "/qobuz/b1.flac", 201, false);
-	add_row(&b, 2, "/qobuz/b2.flac", 202, false);
+	add_row(&b, 0, "/owned/b0.flac", 200, false);
+	add_row(&b, 1, "/owned/b1.flac", 201, false);
+	add_row(&b, 2, "/owned/b2.flac", 202, false);
 
 	streampage_queue_ops_t ops_a = OPS;
 	ops_a.user = &a;
@@ -359,13 +359,13 @@ static void test_independent_instances(void) {
 
 	CHECK(a.want_id == 101);
 	CHECK(a.protected_count == 3);
-	CHECK(strcmp(a.protected_paths[0], "/qobuz/a1.flac") == 0);
+	CHECK(strcmp(a.protected_paths[0], "/owned/a1.flac") == 0);
 	CHECK(b.want_id == 202);
 	CHECK(b.protected_count == 1);
-	CHECK(strcmp(b.protected_paths[0], "/qobuz/b2.flac") == 0);
+	CHECK(strcmp(b.protected_paths[0], "/owned/b2.flac") == 0);
 	// The first context still holds the paths it was built with.
-	CHECK(strcmp(qa.paths[0], "/qobuz/a1.flac") == 0);
-	CHECK(strcmp(qb.paths[0], "/qobuz/b2.flac") == 0);
+	CHECK(strcmp(qa.paths[0], "/owned/a1.flac") == 0);
+	CHECK(strcmp(qb.paths[0], "/owned/b2.flac") == 0);
 }
 
 // Current index -1: nothing protected or requested.
@@ -374,8 +374,8 @@ static void test_no_current(void) {
 	fake_reset(&f);
 	f.count = 2;
 	f.current = -1;
-	add_row(&f, 0, "/qobuz/81.flac", 81, false);
-	add_row(&f, 1, "/qobuz/82.flac", 82, false);
+	add_row(&f, 0, "/owned/81.flac", 81, false);
+	add_row(&f, 1, "/owned/82.flac", 82, false);
 
 
 	streampage_queue_ops_t ops = OPS;

@@ -5,7 +5,6 @@
 #include "src/gui/shell/gridpage.h"
 #include "src/gui/shell/icons.h"
 #include "src/gui/streaming/audiobookshelfpage.h"
-#include "src/gui/streaming/qobuzpage.h"
 #include "src/gui/streaming/radiopage.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/streaming/subsonicpage.h"
@@ -14,14 +13,12 @@
 lv_obj_t *streaming_screen;
 
 void streaming_init(gui_config_t *cfg) {
-	qobuzpage_init(cfg);
 	ytmpage_init(cfg);
 	audiobookshelfpage_init(cfg);
 	subsonicpage_init(cfg);
 
 	const grid_entry_t entries[] = {
 		{"ytm", &icon_menu_ytmusic, &ytm_screen, NULL},
-		{"qobuz", &icon_menu_qobuz, &qobuz_screen, NULL},
 		{"radio", &icon_menu_radio, &radiopage_screen, NULL},
 		{"audiobookshelf", &icon_menu_audiobooks, &audiobookshelf_screen, NULL},
 		{"subsonic", &icon_menu_streaming, &subsonic_screen, NULL},

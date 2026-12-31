@@ -2244,7 +2244,7 @@ static void read_ape_metadata(const char *filepath, song_metadata_t *out) {
 // Sidecar files
 //
 // A track downloaded from a streaming service can arrive with no tags at all:
-// Qobuz FLACs are often bare. What the file does not say the API does, and the
+// streamed files are often bare. What the file does not say the API does, and the
 // downloader writes it alongside, in "<file>.tags":
 //
 //     title=...
@@ -2284,7 +2284,7 @@ static void read_sidecar_tags(const char *filepath, song_metadata_t *out) {
 		}
 
 		// The sidecar wins over the file's own tags. It exists only beside a
-		// cached track (Qobuz, YTM) and was written from
+		// cached track (YTM) and was written from
 		// what the service says, while the file's tags are whatever someone else
 		// published, or none at all.
 		//

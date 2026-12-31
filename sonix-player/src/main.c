@@ -55,11 +55,9 @@
 #include "src/system/streaming/abs_profiles.h"
 #include "src/system/streaming/abs_download.h"
 #include "src/system/streaming/audiobookshelf.h"
-#include "src/system/streaming/qobuz.h"
 #include "src/system/streaming/subsonic.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/core/panel.h"
-#include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytm.h"
@@ -159,7 +157,7 @@ static void host_open_browser_cb(lv_timer_t *timer) {
 // A track that may be missing from the card and still play: the streaming caches
 // fetch it again when its turn comes. Not something to take out of a queue.
 static bool fetched_on_demand(const char *path) {
-	return ytmcache_owns(path) || qobuzcache_owns(path) || subsoniccache_owns(path);
+	return ytmcache_owns(path) || subsoniccache_owns(path);
 }
 
 // Whether the file behind a queue entry is there. A track of a cue sheet is a
@@ -1901,7 +1899,7 @@ uint16_t *display_capture_frame(int *out_w, int *out_h) {
 
 	// One block, kept for the life of the process instead of allocating one
 	// per shot: nearly 700 KB contiguous, which is exactly the request malloc
-	// refuses on this device while Qobuz is downloading and a decoder is open.
+	// refuses on this device while a track is downloading and a decoder is open.
 	//
 	// The caller must not free it (see screenshot.c): the block stays here.
 	static uint16_t *copy;
@@ -2531,9 +2529,7 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	// The streaming services' application keys, and Qobuz with them. Before
-	// the GUI builds its pages, because the Qobuz page is drawn one way or
-	// the other depending on whether the keys are there.
+	// The streaming services' application keys.
 	streamkeys_init();
 	// The profile store before the streaming credentials load (§11.6): it
 	// migrates the legacy [audiobookshelf] pair into profile p1 and clears
@@ -2541,7 +2537,6 @@ int main(int argc, char **argv) {
 	// authoritative. It reads SONIX_AUDIOBOOKSHELF_PROFILES itself for host
 	// and test injection; on the device the fixed userdata path applies.
 	abs_profiles_init();
-	qobuz_init();
 	ytm_init();
 	audiobookshelf_init();
 	subsonic_init();
@@ -2826,11 +2821,10 @@ int main(int argc, char **argv) {
 	// https stations fail.
 	tls_set_card_root(gui_cfg.sd_root_path);
 	// Where downloaded stream tracks go. The real card is used -- the same
-	// root the Qobuz page and the card watcher use -- and not
+	// root the YouTube Music page and the card watcher use -- and not
 	// gui_cfg.sd_root_path, which on the simulator is a different folder: the
 	// cache and the code that cleans it must agree on one root.
 	const char *card_root = storage_sd_root();
-	qobuzcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	subsoniccache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	ytmcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// §9.3: the authenticated Audiobookshelf cover cache lives beside the
@@ -2850,7 +2844,6 @@ int main(int argc, char **argv) {
 	// Rows pointing into the stream caches are dropped once at boot: a cache
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.
-	library_forget_under(qobuzcache_dir());
 	library_forget_under(ytmcache_dir());
 	if (!tls_available()) {
 		fprintf(stderr, "tls: unavailable; https radio stations cannot be opened\n");

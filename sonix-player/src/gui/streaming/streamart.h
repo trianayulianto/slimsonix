@@ -8,7 +8,7 @@
 // Cover art for the streaming-service lists.
 //
 // coverloader.c is not enough: it loads the image of a file already on the
-// card, while a Qobuz cover is a URL that has to be downloaded first. This is
+// card, while a streamed cover is a URL that has to be downloaded first. This is
 // the missing link: a thread that downloads and decodes, with coverloader's
 // slot shape -- a list has a fixed number of rows, each row is a slot, and
 // asking a slot for something new abandons what it was waiting for, which is

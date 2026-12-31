@@ -48,13 +48,13 @@
 // ---------------------------------------------------------------------------
 // YouTube Music, front end.
 //
-// Shaped like the Qobuz page. Everything that talks to the network blocks (see
+// Everything that talks to the network blocks (see
 // ytm.h) and cannot run on the GUI thread: one worker, one slot for the job
 // to do, and results come back via gui_post() (lv_async_call is not
 // thread-safe, see gui.h). One slot rather than a queue -- if a second entry is
 // tapped while the first is still loading, the second is the one that matters.
 //
-// Three things differ from Qobuz: login is a code typed elsewhere rather than a
+// Three things to know: login is a code typed elsewhere rather than a
 // password; playlists are identified by UUID rather than by number; and a
 // track's address is a manifest that can be a file or a list of segments, so it
 // travels in a large struct instead of a string.
@@ -799,7 +799,7 @@ static void resume_if_waiting_async(void *user) {
 static bool track_is_playable(const char *path) {
 	long id = ytmcache_track_id(path);
 	// Fully downloaded, under this name or under another container -- which
-	// happens more often than on Qobuz: which container arrives is decided by
+	// happens often: which container arrives is decided by
 	// the manifest, only seen at play time.
 	if (ytmcache_find(id, NULL, 0)) {
 		return true;
@@ -815,7 +815,7 @@ static bool track_is_playable(const char *path) {
 		fprintf(stderr, "ytm: '%s' -- growfile says %d, the cache says %d: THEY DISAGREE\n", path, growing,
 				downloading);
 	}
-	// Same answer the Qobuz page gives: either the file growfile follows can be
+	// Either the file growfile follows can be
 	// opened, or the cache is writing this track right now. Callers reach this
 	// only with a path already resolved by resolve_real_path(), so a track that
 	// is downloading under another container is not mistaken for "not ready".
@@ -854,7 +854,7 @@ bool ytmpage_prepare_track(const char *path) {
 		waiting_for_track = false;
 		return true; // not a YouTube Music file
 	}
-	// If another page (Qobuz) says "not yet" first, this function is not called
+	// If another page says "not yet" first, this function is not called
 	// at all -- device_state stops at the first refusal. So the flag is also
 	// cleared in queue_watch_cb, which runs every second regardless; a flag
 	// raised here and never lowered keeps the Wi-Fi awake forever.
@@ -1242,7 +1242,7 @@ static void do_play_list(const ytm_track_t *tracks, int count, int index) {
 	// ahead, and if playback reaches a missing one first, device_state asks for
 	// it and it downloads then.
 	//
-	// The guess is less safe than on Qobuz, because the manifest decides the
+	// The guess is not a safe one, because the manifest decides the
 	// container: if the track already exists under another name, the real one
 	// is used, which ytmcache_find locates by trying the extensions.
 	static const char *path_ptr[YTM_MAX_HELD];
@@ -2285,9 +2285,8 @@ static void do_logout(void *user) {
 	ytmsync_forget();
 	// And the tracks downloaded for that account are of no use to anyone.
 	ytmcache_clear();
-	// Not the covers: that directory is shared with Qobuz (see streamart.h),
-	// and clearing it here would force a service unrelated to this sign-out to
-	// download its own again.
+	// Not the covers: they belong to the catalogue, not to the account, and
+	// go on the way out like the rest (ytmcache_clear_on_exit).
 	rebuild_home();
 	toast_success("signed_out");
 }
@@ -2517,7 +2516,7 @@ static void home_loaded_cb(lv_event_t *e) {
 
 	// The page is rebuilt on every open, not once at startup. Everything it
 	// depends on can have changed while elsewhere: the network, the keys, and
-	// -- more so than on Qobuz -- the login, because a YouTube Music token lasts a
+	// -- above all -- the login, because a YouTube Music token lasts a
 	// week and the automatic refresh may have failed.
 	// Same for the account state: favourites and playlists changed on a phone
 	// or browser should not stay stale until the player is opened. Both
@@ -2574,8 +2573,8 @@ void ytmpage_init(gui_config_t *cfg) {
 	ytmcache_set_slow_start_cb(on_slow_start);
 
 	// "Can this file play right now?". Added, not set: device_state keeps a
-	// list of these precisely because there are two services, so the Qobuz one
-	// sits alongside without either overriding the other. A path that is not
+	// list of these precisely so that several services can
+	// sit alongside without overriding each other. A path that is not
 	// a YouTube Music one returns true immediately.
 	device_state_add_prepare_cb(ytmpage_prepare_track);
 

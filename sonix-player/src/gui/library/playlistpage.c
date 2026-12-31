@@ -25,8 +25,6 @@
 #include "src/system/library/library.h"
 #include "src/system/library/playlists.h"
 #include "src/system/core/utils.h"
-#include "src/system/streaming/qobuzcache.h"
-#include "src/system/streaming/qobuzsync.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytmsync.h"
 
@@ -91,7 +89,6 @@ static char pending_track[512];
 // A local playlist is not an option for a streamed track: the file being played
 // lives in the cache, which empties itself, so a local playlist holding it
 // would be a list of dead paths within an afternoon.
-static long pending_qobuz_id;
 static long pending_ytm_id;
 static uintptr_t picker_serial;
 static bool sync_busy;
@@ -309,7 +306,6 @@ static lv_obj_t *name_field;
 static keyboard_t *name_keyboard;
 
 static void rebuild_rows(void);
-static void qobuz_row_clicked_cb(lv_event_t *e);
 static void service_row_clicked_cb(lv_event_t *e);
 static void name_layer_show(const char *initial);
 
@@ -515,13 +511,13 @@ static void menu_btn_cb(lv_event_t *e) {
 //
 // In the grid the row is a tile instead, and `row_out` and `icon_out` (either
 // may be NULL) receive it and its picture, for the cover to be put on.
-static lv_obj_t *add_row(const char *name, const char *subtitle, const lv_image_dsc_t *glyph, long qobuz_id, const char *service_id, lv_obj_t **row_out, lv_obj_t **icon_out) {
+static lv_obj_t *add_row(const char *name, const char *subtitle, const lv_image_dsc_t *glyph, const char *service_id, lv_obj_t **row_out, lv_obj_t **icon_out) {
 	char *owned = strdup(name);
 	if (!owned) {
 		return NULL;
 	}
 
-	bool tile = grid_mode && qobuz_id <= 0 && !(service_id && service_id[0]);
+	bool tile = grid_mode && !(service_id && service_id[0]);
 
 	lv_obj_t *row = lv_btn_create(list);
 	lv_obj_add_style(row, &theme_style_card, 0);
@@ -549,11 +545,9 @@ static lv_obj_t *add_row(const char *name, const char *subtitle, const lv_image_
 	}
 	lv_obj_set_event_bubble(row, true); // the player sheet drags from here too
 	char *owned_id = NULL;
-	if (qobuz_id > 0) {
+	if (service_id && service_id[0]) {
 		// An account playlist has no file to delete, so it carries no menu:
 		// tapping it is the only action.
-		lv_obj_add_event_cb(row, qobuz_row_clicked_cb, LV_EVENT_CLICKED, (void *)(intptr_t)qobuz_id);
-	} else if (service_id && service_id[0]) {
 		owned_id = strdup(service_id);
 		if (!owned_id) {
 			lv_obj_delete(row);
@@ -613,7 +607,7 @@ static lv_obj_t *add_row(const char *name, const char *subtitle, const lv_image_
 		lv_obj_set_style_text_font(sub, &font_ui_16, 0);
 	}
 
-	if (qobuz_id > 0 || owned_id) {
+	if (owned_id) {
 		return sub; // no ellipsis: account playlists cannot be deleted from here
 	}
 	if (playlists_card_folder_mode()) {
@@ -688,7 +682,7 @@ static void playlists_ready_async(void *user) {
 	if (!picking) {
 		return;
 	}
-	if ((pending_qobuz_id && qobuzsync_playlists_known()) || (pending_ytm_id && ytmsync_playlists_known())) {
+	if (pending_ytm_id && ytmsync_playlists_known()) {
 		rebuild_rows();
 	} else if (pending_ytm_id) {
 		lv_label_set_text(empty_label, tr(ytm_logged_in() ? "ytm_cannot_reach_ytm" : "ytm_not_signed_in"));
@@ -696,18 +690,6 @@ static void playlists_ready_async(void *user) {
 }
 
 static void playlists_changed(void) { gui_post(playlists_ready_async, NULL); }
-
-static void qobuz_row_clicked_cb(lv_event_t *e) {
-	if (player_sheet_drag_active() || switcher_back_drag_active()) {
-		return;
-	}
-	long playlist_id = (long)(intptr_t)lv_event_get_user_data(e);
-	if (sync_busy || playlist_id <= 0 || pending_qobuz_id <= 0) {
-		return;
-	}
-	sync_busy = true;
-	qobuzsync_playlist_add(playlist_id, pending_qobuz_id, sync_done_cb, (void *)picker_serial);
-}
 
 static void service_row_clicked_cb(lv_event_t *e) {
 	if (player_sheet_drag_active() || switcher_back_drag_active()) {
@@ -867,7 +849,7 @@ static bool collect_row_cb(const char *name, void *user) {
 	snprintf(subtitle, sizeof(subtitle), tr(tracks == 1 ? "playlist_track_2" : "playlist_tracks"), tracks);
 	lv_obj_t *row = NULL;
 	lv_obj_t *icon = NULL;
-	add_row(name, subtitle, &icon_list_music, 0, NULL, &row, &icon);
+	add_row(name, subtitle, &icon_list_music, NULL, &row, &icon);
 	if (grid_mode && row && icon) {
 		tile_add(name, row, icon);
 	}
@@ -1413,17 +1395,13 @@ static void name_accept_cb(lv_event_t *e) {
 		return;
 	}
 
-	if (picking && (pending_qobuz_id || pending_ytm_id)) {
+	if (picking && pending_ytm_id) {
 		if (sync_busy) {
 			return;
 		}
 		name_layer_hide();
 		sync_busy = true;
-		if (pending_ytm_id) {
-			ytmsync_playlist_create_with(name, pending_ytm_id, sync_done_cb, (void *)picker_serial);
-		} else {
-			qobuzsync_playlist_create_with(name, pending_qobuz_id, sync_done_cb, (void *)picker_serial);
-		}
+		ytmsync_playlist_create_with(name, pending_ytm_id, sync_done_cb, (void *)picker_serial);
 		return;
 	}
 
@@ -1609,7 +1587,7 @@ static void rebuild_rows(void) {
 	// The "new playlist" row comes first in both modes: it is the only way the
 	// first playlist can be made. Not over the card folder, which is read only;
 	// an account's playlists can still be made from here.
-	bool can_create = !playlists_card_folder_mode() || (picking && (pending_qobuz_id || pending_ytm_id));
+	bool can_create = !playlists_card_folder_mode() || (picking && pending_ytm_id);
 	if (can_create) {
 		add_new_row();
 	}
@@ -1618,22 +1596,7 @@ static void rebuild_rows(void) {
 	}
 
 	int count = 0;
-	if (picking && pending_qobuz_id > 0) {
-		qobuz_playlist_t got[QOBUZSYNC_PLAYLISTS_MAX];
-		int total = qobuzsync_playlists(got, QOBUZSYNC_PLAYLISTS_MAX);
-		for (int i = 0; i < total; i++) {
-			char subtitle[48];
-			snprintf(subtitle, sizeof(subtitle), tr(got[i].track_count == 1 ? "playlist_track_2" : "playlist_tracks"),
-					 got[i].track_count);
-			add_row(got[i].name, subtitle, &icon_list_music, got[i].id, NULL, NULL, NULL);
-			count++;
-		}
-		// Nothing has arrived yet: ask for it, and the callback calls this
-		// function again once it does.
-		if (!qobuzsync_playlists_known()) {
-			qobuzsync_playlists_refresh(playlists_changed);
-		}
-	} else if (picking && pending_ytm_id) {
+	if (picking && pending_ytm_id) {
 		if (!ytm_logged_in()) {
 			lv_label_set_text(empty_label, tr("ytm_not_signed_in"));
 			lv_obj_set_hidden(empty_label, false);
@@ -1653,7 +1616,7 @@ static void rebuild_rows(void) {
 		int total = ytmsync_playlists(got, YTMSYNC_PLAYLISTS_MAX);
 		for (int i = 0; i < total; i++) {
 			if (got[i].can_edit && got[i].id[0]) {
-				add_row(got[i].name, got[i].owner, &icon_list_music, 0, got[i].id, NULL, NULL);
+				add_row(got[i].name, got[i].owner, &icon_list_music, got[i].id, NULL, NULL);
 				count++;
 			}
 		}
@@ -1681,7 +1644,6 @@ static void select_track(const char *path, long ytm_id) {
 	picker_serial++;
 	sync_busy = false;
 	snprintf(pending_track, sizeof(pending_track), "%s", path);
-	pending_qobuz_id = qobuzcache_track_id(path);
 	pending_ytm_id = ytm_id;
 }
 
@@ -1703,9 +1665,7 @@ static void open_picker(const char *path, long ytm_id) {
 	picking = true;
 	pending_many_free();
 	select_track(path, ytm_id);
-	lv_label_set_text(title_label, pending_ytm_id ? tr("ytm")
-								   : pending_qobuz_id ? tr("playlist_qobuz_playlist")
-													  : tr("playlist_add_to_playlist_2"));
+	lv_label_set_text(title_label, pending_ytm_id ? tr("ytm") : tr("playlist_add_to_playlist_2"));
 	name_layer_hide();
 	import_layer_hide();
 	// While the page is choosing where a track goes it is not somewhere to

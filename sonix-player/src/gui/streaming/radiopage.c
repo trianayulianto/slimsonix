@@ -128,8 +128,8 @@ static radio_browse_t list_browse;
 // and their stations live on the same screen: entering a genre fills the list
 // with stations without changing screen, so as far as the global history is
 // concerned nothing happened, so the chevron would leave for the radio's main
-// page instead of returning to the genre list. Same arrangement as the Qobuz
-// and YTM lists: a guard that consumes the step inside the page, plus
+// page instead of returning to the genre list. Same arrangement as the
+// YTM lists: a guard that consumes the step inside the page, plus
 // its peek for the swipe.
 static bool stations_from_terms;	 // the listed stations came from a category
 static char terms_title[96];		 // the category list's title, to return to it
@@ -1379,7 +1379,7 @@ void radiopage_init(gui_config_t *cfg) {
 
 	// The drag towards the player. The screen already has it (gui.c attaches it
 	// along with the other pages'), but the container sits on top and would take
-	// the gesture, so as on the Qobuz pages it is attached to both.
+	// the gesture, so as on the YTM pages it is attached to both.
 	player_sheet_attach_drag(hub_container, true);
 
 	// Top right, in the corner every page of this player keeps its shortcuts:

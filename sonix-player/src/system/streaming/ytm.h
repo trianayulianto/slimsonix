@@ -9,8 +9,8 @@
 
 // YouTube Music.
 //
-// Same shape as qobuz.h -- search, browse, ask for a track's address, write to
-// the account -- so both pages behave the same way. Underneath, three
+// Search, browse, ask for a track's address, write to
+// the account. Underneath, three
 // differences explain every odd choice in here.
 //
 // One: there is no username and password, and signing in is not done here.
@@ -34,7 +34,7 @@
 //
 // Three: a track's address may not be an address.
 //
-// Qobuz answers with a URL and that is that. YouTube Music answers with a base64-encoded
+// YouTube Music answers with a base64-encoded
 // manifest holding one of two things:
 //
 //   * BTS (application/vnd.ytm.bts) -- JSON containing a single address: one
@@ -48,8 +48,7 @@
 // carries both cases, and ytmcache.c can download either.
 //
 // Every function that talks to the network blocks. Call them from a worker
-// thread, never from the GUI thread -- same rule as http.h, radio.c and
-// qobuz.c.
+// thread, never from the GUI thread -- same rule as http.h and radio.c.
 
 // ---------------------------------------------------------------------------
 // Quality
@@ -88,8 +87,7 @@ typedef struct {
 	char title[YTM_TITLE_MAX];
 	char artist[YTM_NAME_MAX];
 	char album[YTM_TITLE_MAX];
-	// Text rather than a number, for the same reason as Qobuz: both pages then
-	// pass the album identifier to the same functions.
+	// Text rather than a number: the album identifier is not always one.
 	char album_id[YTM_ID_MAX];
 	// Only an editable playlist row has an occurrence id. Two copies of
 	// the same song have the same video id but different setVideoIds.
@@ -228,7 +226,7 @@ int ytm_start_mix(long track_id, ytm_track_t *out, int max);
 // ---------------------------------------------------------------------------
 
 typedef enum {
-	// A single file at `url`. Download and play, like Qobuz.
+	// A single file at `url`. Download and play.
 	YTM_STREAM_FILE = 0,
 
 	// Segments to reassemble: first `init_url`, then `media_template` with
@@ -305,7 +303,7 @@ int ytm_cover_px(void);
 // ---------------------------------------------------------------------------
 // Writing to the account
 //
-// Same reason as Qobuz: for a YouTube Music track, the player's star and "add to
+// For a YouTube Music track, the player's star and "add to
 // playlist" must land here and not in the local database -- the cache file
 // being played is transient, and a favorite pointing at a path that will
 // disappear is not a favorite.

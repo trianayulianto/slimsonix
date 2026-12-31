@@ -14,7 +14,6 @@
 #include "src/system/playback/audiobook.h"
 #include "src/system/playback/playhistory.h"
 #include "src/system/playback/playlist.h"
-#include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/ytmcache.h"
 
@@ -139,8 +138,7 @@ static bool remember_enabled(void) { return config_get_int("player", "remember_t
 // A track this player must not offer to come back to: a live stream has no
 // position, and a streaming cache file will not exist at the next boot.
 static bool remember_worth_saving(const device_state_t *state) {
-	return !state->live && state->current_file[0] && !qobuzcache_owns(state->current_file) &&
-		   !ytmcache_owns(state->current_file);
+	return !state->live && state->current_file[0] && !ytmcache_owns(state->current_file);
 }
 
 void device_state_remember_restored(const char *path, double position) {
@@ -421,9 +419,8 @@ static void queue_persist(void) {
 		}
 		// A streaming queue is not saved: the files are transient (the caches
 		// empty themselves) and the next boot would restore a queue of paths
-		// that no longer exist, mixed in with the user's own tracks. Both
-		// services, for the same reason.
-		if (qobuzcache_owns(path) || ytmcache_owns(path)) {
+		// that no longer exist, mixed in with the user's own tracks.
+		if (ytmcache_owns(path)) {
 			from_stream = true;
 			break;
 		}
@@ -563,7 +560,7 @@ static void load_and_play_at(const char *filepath, double position) {
 	replaygain_load(&current_metadata);
 	apply_track_speed();
 
-	// The file may not be there yet: with Qobuz and YTM the queue holds the
+	// The file may not be there yet: with YTM the queue holds the
 	// whole album and playback can reach a track before its download does. The
 	// registered callback takes over and restarts this once the file is ready;
 	// stop here rather than hand the decoder a path to nothing.

@@ -237,7 +237,7 @@ static long long now_ms(void) {
 }
 
 // §8.3 line 559: the queue's abandon callback. Whoever is about to ask for the
-// shared download turn (a Qobuz/YTM start) calls every registered
+// shared download turn (a YTM start) calls every registered
 // abandon, and this one wakes the queue's in-flight transfer through its
 // §8.5 line-1028 slot, so the ABS download gives way at once instead of
 // holding the turn for the rest of a large file. The woken attempt is
@@ -2218,7 +2218,7 @@ static bool step_fetch_locked(void) {
 // complete only after the op's atomic rename (§8.2 step 4).
 //
 // §8.3 line 558: the shared download turn is taken around EACH file — not
-// around a whole multi-track book — so a Qobuz/YTM downloader can
+// around a whole multi-track book — so a YTM downloader can
 // interleave between this book's files. The acquisition happens with the
 // queue mutex RELEASED (§12.1 line 1154), and it is a non-blocking try, not an
 // unconditional wait: a step that cannot take the turn parks (turn_wait) and

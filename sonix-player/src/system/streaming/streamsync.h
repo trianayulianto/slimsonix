@@ -7,7 +7,7 @@
 
 // What the player writes back to a streaming account, off the UI thread.
 //
-// YouTube Music and Qobuz both need the same thing: a favourites mirror
+// A streaming service (YouTube Music) needs a favourites mirror
 // the star can read without waiting for the network, and one worker with a
 // bounded queue for the taps that have to land on the account. Only the
 // provider calls differ, so they live in streamsync_ops_t and the rest is
@@ -43,7 +43,7 @@ typedef struct {
 	size_t playlist_size;
 	int playlists_max;
 
-	// Qobuz addresses playlists by number: no empty-id check, and the facade
+	// The service addresses playlists by number: no empty-id check, and the facade
 	// converts to and from the string form the worker carries.
 	bool numeric_playlist_ids;
 

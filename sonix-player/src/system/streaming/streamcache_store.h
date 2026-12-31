@@ -5,7 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// The on-card half of a streaming cache, shared by Qobuz and YouTube Music: the directory, the growing-file markers, measuring and pruning,
+// The on-card half of a streaming cache (YouTube Music): the directory, the growing-file markers, measuring and pruning,
 // the periodic sweep, the protected/recent rings, the cover cleanup and the
 // .tags sidecar reader.
 //
@@ -23,7 +23,7 @@ typedef struct {
 } streamcache_entry_t;
 
 typedef struct {
-	const char *label;    // log prefix, e.g. "qobuzcache"
+	const char *label;    // log prefix, e.g. "ytmcache"
 	const char *art_name; // sibling art directory, e.g. "qobuz-art"
 	long long max_bytes;
 	int clear_every;

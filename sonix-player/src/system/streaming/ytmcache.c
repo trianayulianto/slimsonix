@@ -35,11 +35,13 @@
 
 // How many segments are fetched before playback starts. Each is worth about
 // four seconds, so three put roughly a dozen seconds in hand: the same order of
-// magnitude as the Qobuz prebuffer, arrived at by a different route.
+// magnitude as a plain file's prebuffer, arrived at by a different route.
 #define DASH_HEAD_SEGMENTS 3
 
+// The covers are streamart.c's, in the directory it calls ART_DIR. Nobody else
+// empties it, so this cache does, together with its tracks.
 static streamcache_store_t store =
-	STREAMCACHE_STORE_INIT("ytmcache", "ytm-art", YTMCACHE_MAX_BYTES, YTMCACHE_CLEAR_EVERY);
+	STREAMCACHE_STORE_INIT("ytmcache", "qobuz-art", YTMCACHE_MAX_BYTES, YTMCACHE_CLEAR_EVERY);
 #define cache_dir store.dir
 
 // The length the API gave for a track, kept for the now-playing bar while the
@@ -136,7 +138,7 @@ static const char *extension_for(const char *mime) {
 	return "aac";
 }
 
-// YouTube Music differs from Qobuz: a DASH manifest declares mimeType
+// The declared type is not enough: a DASH manifest declares mimeType
 // "audio/mp4" even when FLAC is inside, because MP4 is only the wrapper. After
 // mp4flac the wrapper is gone and the file is a .flac for all purposes --
 // calling it .m4a would hand it to the wrong decoder.
@@ -264,7 +266,7 @@ long ytmcache_track_id(const char *path) {
 //
 // Two shapes, and they really are different.
 //
-//   FILE   one socket, opened and held open, read in chunks. Same as Qobuz.
+//   FILE   one socket, opened and held open, read in chunks.
 //   DASH   one request per segment, each complete, the content handed to
 //          mp4flac, which unwraps it into the file.
 //
@@ -494,7 +496,7 @@ static bool start_dash(download_t *d, bool *consumed, char *out, size_t size) {
 // YouTube Music: one URL for the whole track, downloaded in bounded Range
 // chunks and remuxed as it arrives (mp4adts.h / webmogg.h), so playback starts
 // from a prebuffer instead of after the last byte. The rest of the download
-// continues on a worker thread, exactly as the Qobuz path does.
+// continues on a worker thread.
 #define YTM_FILE_LIMIT (80L * 1024L * 1024L)
 
 // The ordinary-MP4 fallback: the file is kept exactly as it came. It is rare
@@ -682,7 +684,7 @@ bool ytmcache_start(long track_id, const ytm_stream_t *stream, int duration_secs
 	snprintf(d->path, sizeof(d->path), "%s", path);
 	marker_path(d->path, d->marker, sizeof(d->marker));
 
-	// One at a time, and the turn is shared with Qobuz: there is only one
+	// One at a time, and the turn is shared by every downloader: there is only one
 	// network.
 	//
 	// The download in progress is not abandoned from here: this function is

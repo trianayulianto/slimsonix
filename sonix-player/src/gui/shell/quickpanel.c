@@ -42,8 +42,6 @@
 #include "src/system/playback/playlist.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/system/device/power.h"
-#include "src/system/streaming/qobuzcache.h"
-#include "src/system/streaming/qobuzsync.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytmsync.h"
 #include "src/system/streaming/radio.h"
@@ -485,17 +483,11 @@ static void refresh_now_playing_card(void) {
 	// there is no file to look up in the music library.
 	radio_station_t station;
 	bool fav;
-	long qobuz_id = 0;
 	if (radio_current_station(&station)) {
 		fav = radio_fav_contains(station.uuid);
 	} else if (ytmcache_owns(state.current_file)) {
 		fav = ytmsync_is_favorite(ytmcache_track_id(state.current_file));
 		ytmsync_favorites_refresh(player_ytm_favorites_changed);
-	} else if (state.current_file[0] && (qobuz_id = qobuzcache_track_id(state.current_file)) > 0) {
-		// A Qobuz track: the star reports the account state, like the player's.
-		// Reading the local database here would draw a star that disagrees with
-		// the one a tap fills.
-		fav = qobuzsync_is_favorite(qobuz_id);
 	} else {
 		fav = state.current_file[0] && library_fav_contains(state.current_file);
 	}
@@ -951,28 +943,6 @@ static void repeat_cb(lv_event_t *e) {
 	refresh_repeat_icon();
 }
 
-// Result of a Qobuz star, delivered by the qobuzsync worker. Same contract as
-// the player's star: success needs no message, since the filled star already
-// says it, but failure does, because the star filled on touch and now empties
-// again. Reported on the GUI thread via gui_post, never from the worker.
-static char qp_fav_error[192];
-
-static void qp_fav_error_async(void *user) {
-	(void)user;
-	if (qp_fav_error[0]) {
-		gui_notify_popup(qp_fav_error);
-	}
-	refresh_now_playing_card();
-	player_refresh_now_playing();
-}
-
-static void qp_fav_done(bool ok, const char *error, void *user) {
-	(void)user;
-	snprintf(qp_fav_error, sizeof(qp_fav_error), "%s",
-			 ok ? "" : (error && error[0] ? error : tr("qobuz_favourites_failed")));
-	gui_post(qp_fav_error_async, NULL);
-}
-
 static void star_cb(lv_event_t *e) {
 	(void)e;
 
@@ -997,18 +967,6 @@ static void star_cb(lv_event_t *e) {
 	if (ytmcache_owns(state.current_file)) {
 		player_toggle_favourite(); // same account, sign-in guard and failure rollback
 		refresh_now_playing_card();
-		return;
-	}
-
-	// A Qobuz track: the star goes to the account favourites, like the player's,
-	// and not to the local database, which would store the path of a cache file
-	// that is gone twenty tracks later.
-	long qobuz_id = qobuzcache_track_id(state.current_file);
-	if (qobuz_id > 0) {
-		bool want = !qobuzsync_is_favorite(qobuz_id);
-		qobuzsync_favorite_toggle(qobuz_id, want, qp_fav_done, NULL);
-		refresh_now_playing_card(); // the local mirror already flipped, so redraw at once
-		player_refresh_now_playing();
 		return;
 	}
 

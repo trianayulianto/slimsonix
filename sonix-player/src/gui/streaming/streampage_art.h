@@ -9,7 +9,7 @@
 // list can hold two hundred rows, so slots are a shared pool, not an assigned
 // seat: they go to the visible rows and move to new ones on scroll.
 //
-// The loader is the Qobuz one, which names cached images by the MD5 of the URL,
+// The loader is streamart, which names cached images by the MD5 of the URL,
 // so the services cannot collide even by accident. Each page owns one instance;
 // the token that claims the slots is the instance itself.
 

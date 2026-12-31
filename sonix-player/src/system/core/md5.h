@@ -3,11 +3,8 @@
 
 #include <stddef.h>
 
-// MD5, for one reason: Qobuz signs the request for a track's URL with it. Not a
-// choice made here, and not a defensible one in 2026 -- MD5 has been broken for
-// collisions for twenty years -- but it protects nothing here: it is the lock
-// the service puts on its own door, and getting in means holding the key it
-// asks for.
+// MD5, for names and signatures and nothing else: a cached cover is named after
+// the MD5 of its URL, and some services sign a request with it.
 //
 // Written here rather than taken from the libcrypto the device already carries
 // (see tls.h) because it is a hundred and twenty dependency-free lines testable
@@ -21,7 +18,7 @@
 
 void md5(const void *data, size_t len, unsigned char out[MD5_DIGEST_LEN]);
 
-// The same, written as lower-case hex: the form the signature takes in the URL.
+// The same, written as lower-case hex.
 void md5_hex(const void *data, size_t len, char out[MD5_HEX_LEN]);
 
 #endif /* MD5_H */

@@ -133,7 +133,7 @@ static void build_filter_page(gui_config_t *cfg) {
 
 static lv_obj_t *dre_switch;
 
-// Gapless: local music only. A stream (radio, Qobuz while downloading) has no
+// Gapless: local music only. A stream (radio, YTM while downloading) has no
 // "next track" ready to hand, and the emulator has a PCM of its own. The
 // switch tells the audio engine how to behave at track boundaries; anything
 // that does not go through them is unaffected.
@@ -2125,7 +2125,7 @@ static void endless_shuffle_cb(lv_event_t *e) {
 	config_save();
 }
 
-// The sleep timer for music, which is the card, YTM and Qobuz: one transport,
+// The sleep timer for music, which is the card and YTM: one transport,
 // one timer. Books have their own, on their own page, because the
 // stretch that suits one is not the one that suits another.
 static settingsrow_duration_t sleep_row;

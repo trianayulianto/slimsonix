@@ -8,23 +8,16 @@
 
 // YouTube Music tracks downloaded to the card and then played like any other file.
 //
-// The twin of qobuzcache.h, and the reasons for downloading instead of decoding
-// on the fly are the same: decoder_open() wants a path, seeking inside a track
-// requires going backwards, and with the file on disk the queue, the equalizer,
-// ReplayGain, chapters and the progress bar work with no extra code. See
-// qobuzcache.h for the full reasoning.
+// Downloaded instead of decoded on the fly: decoder_open() wants a path, seeking
+// inside a track requires going backwards, and with the file on disk the queue,
+// the equalizer, ReplayGain, chapters and the progress bar work with no extra
+// code.
 //
-// Separate directory, and not for tidiness: the two services number tracks
-// independently, and nothing prevents track 12345678 existing on both. In a
-// single directory the second would find the first's file, decide it already
-// had it and play the wrong song -- a silent failure of the kind that looks
-// like witchcraft. Distinct directories make that impossible by construction,
-// and give qobuzcache_owns()/ytmcache_owns() a clean answer about who owns a
-// path: that is how the player knows which badge to draw and which account to
-// send the star to.
+// A directory of its own, and not for tidiness: it gives ytmcache_owns() a clean
+// answer about who owns a path. That is how the player knows which badge to draw
+// and whether the star goes to the account.
 //
-// What is here and not in Qobuz: segments. Qobuz answers with a URL and one
-// file is downloaded. YouTube Music, in hi-res, answers with a list of MP4 segments to
+// YouTube Music, in hi-res, answers with a list of MP4 segments to
 // reassemble. That work lives in mp4flac.c; here is the loop that requests them
 // one by one and feeds them in. From outside nothing changes: a growing .flac
 // comes out, and whatever plays it neither knows nor needs to know where it
@@ -32,10 +25,7 @@
 
 #define YTMCACHE_DIR ".local/ytm-cache"
 
-// The same ceiling as Qobuz. The two count separately, so in the worst case --
-// using both on the same day -- they take twice as much. That is deliberate:
-// they are two transient caches that empty themselves, and a shared budget
-// would mean listening to YouTube Music deletes what was being listened to on Qobuz.
+// The most the cache may take on the card. It is transient and empties itself.
 #define YTMCACHE_MAX_BYTES (1024L * 1024L * 1024L)
 
 // Where the card is. Once at startup and on every card change; NULL or empty
@@ -55,7 +45,7 @@ bool ytmcache_has(long track_id, const char *mime, char *out, size_t size);
 // this cache may have used. Needed by callers that queue a track before asking
 // YouTube Music for it -- the name is guessed from the selected quality, and if YouTube Music
 // sent a different container the file is still there under another name. It
-// matters more here than on Qobuz: which container arrives depends on the
+// matters because which container arrives depends on the
 // manifest, and the manifest is only seen at play time.
 bool ytmcache_find(long track_id, char *out, size_t size);
 
@@ -84,12 +74,12 @@ bool ytmcache_start(long track_id, const ytm_stream_t *stream, int duration_secs
 // before the download begins.
 const char *ytmcache_extension(const ytm_stream_t *stream);
 
-// Waits until no download is in progress. Only one runs at a time, for the same
-// reason as Qobuz: a caller prefetching the next track calls this before
+// Waits until no download is in progress. Only one runs at a time:
+// a caller prefetching the next track calls this before
 // starting, otherwise it competes for network and card with the track being
 // listened to right now.
 //
-// The turn is shared with qobuzcache: it is the network and the card that are
+// The turn is shared by every downloader: it is the network and the card that are
 // single, not the service. See streamturn.h.
 void ytmcache_wait_idle(void);
 
@@ -112,8 +102,9 @@ long ytmcache_downloading_id(void);
 bool ytmcache_downloading_path(char *out, size_t size);
 
 // "YouTube Music needs the network", even when nothing is downloading at this instant.
-// Needed by the Wi-Fi parking logic (power.c): see the long comment on
-// qobuzcache_set_network_wanted().
+// Needed by the Wi-Fi parking logic (power.c): between the end of one track and
+// the first bytes of the next nothing plays and nothing downloads, and a radio
+// parked in that gap stops the next track from ever arriving.
 void ytmcache_set_network_wanted(bool wanted);
 bool ytmcache_network_wanted(void);
 
@@ -129,7 +120,7 @@ bool ytmcache_fetch_cover(const char *path, const char *cover_url);
 // Writes beside the track what the API knows and the file does not: title,
 // artist, album (in `<file>.tags`) and the cover (in `<stem>.jpg`).
 //
-// This matters more than on Qobuz, not less: a FLAC stitched back from DASH
+// This matters: a FLAC stitched back from DASH
 // segments has no tags at all, because the tags live in the metadata blocks the
 // MP4 does not carry. Without this sidecar the player would show
 // "12345678.flac" for every hi-res track.
