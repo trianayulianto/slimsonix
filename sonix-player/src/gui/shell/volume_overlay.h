@@ -19,8 +19,8 @@ void volume_overlay_show(int percent);
 // Lets the bar appear outside the player while this stays on.
 //
 // The normal rule is player-only, because everywhere else the status bar
-// already carries the number. Gearboy is the other place without a status bar,
-// so it turns this on for the length of a session.
+// already carries the number. A page without a status bar turns this on while it
+// is open.
 void volume_overlay_allow_outside_player(bool allow);
 
 #endif /* VOLUME_OVERLAY_H */

@@ -263,7 +263,6 @@ iconpack_entry_t iconpack_table[] = {
 	{&icon_menu_settings, "settings", false},
 	{&icon_menu_more, "more", false},
 	{&icon_menu_dac, "dac", false},
-	{&icon_menu_gearboy, "gearboy", false},
 	{&icon_menu_flappy_bird, "flappy-bird", false},
 	{&icon_menu_books, "ebook", false},
 	{&icon_menu_file_explorer, "file-explorer", false},

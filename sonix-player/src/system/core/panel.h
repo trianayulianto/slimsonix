@@ -11,11 +11,9 @@
 // display_get_rotated() is what a caller reading the panel itself needs:
 // rotation has to be applied by hand, or the controls come out upside down).
 //
-// These exist for the emulator. A Game Boy is held with two thumbs and LVGL is
-// not: its evdev indev is a pointer, a single contact, which cannot press the
-// d-pad and A/B together. So while a game runs the panel changes owner: LVGL's
-// indev is switched off, the emulator opens the same evdev node itself and
-// reads the real multitouch protocol; on exit everything goes back.
+// For code that reads the panel itself: LVGL's evdev indev is a pointer, a
+// single contact. LVGL's indev is switched off, the reader opens the same evdev
+// node, and on exit everything goes back.
 
 // Switches LVGL's touch indev on and off. Off, LVGL does not read the node and
 // moves nothing: the panel is free.

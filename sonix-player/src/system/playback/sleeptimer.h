@@ -20,7 +20,7 @@
 // timer that had stopped doing its job.
 //
 // Which kind is playing is not this file's business to work out: the player
-// knows, and tells it. Radio, the Game Boy and the Bluetooth receiver are none
+// knows, and tells it. Radio and the Bluetooth receiver are none
 // of the three -- there is no pause to give them -- so the player simply never
 // names them.
 //

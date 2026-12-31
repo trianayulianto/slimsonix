@@ -72,9 +72,7 @@ int back_btn_centre_y(void);
 // an unlucky ordering can paint the chevron on the main menu for a frame.
 void back_btn_sync_visibility(void);
 
-// Removes the chevron entirely until it is put back. For a page where touch
-// does not belong to LVGL -- Gearboy while a game runs: the arrow would only be
-// drawn, since the screen belongs to the emulator at that moment.
+// Removes the chevron entirely until it is put back.
 void back_btn_force_hidden(bool hidden);
 // Hides the chevron over the player only, for an arrangement of the player
 // that brings its own way out (the Pixel one's round button). Elsewhere the
