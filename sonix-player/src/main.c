@@ -61,7 +61,6 @@
 #include "src/system/streaming/ytm.h"
 #include "src/gui/streaming/streaming.h"
 #include "src/gui/streaming/ytmpage.h"
-#include "src/system/streaming/streamkeys.h"
 #include "src/system/library/library.h"
 #include "src/system/library/playcount.h"
 #include "src/system/core/logging.h"
@@ -2527,8 +2526,6 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	// The streaming services' application keys.
-	streamkeys_init();
 	// The profile store before the streaming credentials load (§11.6): it
 	// migrates the legacy [audiobookshelf] pair into profile p1 and clears
 	// those keys on success, so audiobookshelf_init() reads what is actually
