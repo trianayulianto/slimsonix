@@ -42,7 +42,6 @@
 #include "src/gui/library/libraryscan.h"
 #include "src/gui/wireless/dlna.h"
 #include "src/gui/wireless/sonixlink.h"
-#include "src/gui/flappybird/flappybird.h"
 #include "src/gui/shell/lowbattery.h"
 #include "src/gui/shell/main_menu.h"
 #include "src/gui/library/medialist.h"
@@ -667,7 +666,6 @@ void gui_init(gui_config_t *cfg) {
 	filespage_screen = lv_obj_create(NULL);
 	textview_screen = lv_obj_create(NULL);
 	imageview_screen = lv_obj_create(NULL);
-	flappybird_screen = lv_obj_create(NULL);
 	metronomepage_screen = lv_obj_create(NULL);
 
 	// Persistent topbar that stays above every screen.
@@ -711,7 +709,6 @@ void gui_init(gui_config_t *cfg) {
 	radiopage_init(cfg); labels_settle();
 	dacpage_init(cfg); labels_settle();
 	// After dacpage: the More section points at its pages.
-	flappybird_init(cfg); labels_settle();
 	metronomepage_init(cfg); labels_settle();
 	// before morepage: the books tile opens the shelf, and the shelf opens the
 	// reader.

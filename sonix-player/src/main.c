@@ -2168,7 +2168,6 @@ static void read_only_note_cb(lv_timer_t *t) {
 }
 
 #ifdef HOST_BUILD
-#include "src/gui/flappybird/flappybird.h"
 #include "src/gui/shell/switcher.h"
 static void test_switch_cb(lv_timer_t *t) {
 	(void)t;
@@ -2228,8 +2227,6 @@ static void test_screen_cb(lv_timer_t *t) {
 	} else if (which && strcmp(which, "ytm_search") == 0) {
 		extern void ytmpage_test_open_search(void);
 		ytmpage_test_open_search();
-	} else if (which && strcmp(which, "flappy") == 0) {
-		flappybird_open();
 	} else if (which && strcmp(which, "appearance") == 0) {
 		extern lv_obj_t *appearance_screen;
 		switch_screen(appearance_screen);
