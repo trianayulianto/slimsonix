@@ -1749,7 +1749,7 @@ static void open_album_cb(void *user) {
 		snprintf(title, sizeof(title), "%s", now.metadata.album);
 		player_sheet_close(false);
 		if (!ytmpage_open_album(ytm_album, title)) {
-			gui_notify_popup("trackmenu_tidal_album_failed");
+			gui_notify_popup("ytm_album_failed");
 			return;
 		}
 		switcher_set_player_return(ytm_list_screen);
