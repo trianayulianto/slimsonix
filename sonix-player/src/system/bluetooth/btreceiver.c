@@ -213,7 +213,12 @@ static snd_pcm_t *open_capture(const char *mac, unsigned rate, unsigned channels
 		return NULL;
 	}
 
-	snd_pcm_format_t format = (bits == 32) ? SND_PCM_FORMAT_S32_LE : SND_PCM_FORMAT_S16_LE;
+	// 24-bit streams (aptX HD) are packed three bytes a sample on the wire and
+	// on the capture PCM alike; opening them as S16 hands the output misaligned
+	// frames, which sounds like static. The output side already takes 24-bit.
+	snd_pcm_format_t format = (bits == 32)  ? SND_PCM_FORMAT_S32_LE
+								: (bits == 24) ? SND_PCM_FORMAT_S24_LE
+											   : SND_PCM_FORMAT_S16_LE;
 	err = snd_pcm_set_params(pcm, format, SND_PCM_ACCESS_RW_INTERLEAVED, (unsigned)channels, (unsigned)rate,
 							 0, // no resampling: the rate is the sender's and has to stay it
 							 (unsigned)capture_ms() * 1000u);
