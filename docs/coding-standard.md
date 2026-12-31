@@ -8,8 +8,9 @@ The conventions the player already follows, plus the rules the
 - Tabs for indentation, one statement per line, braces on the same line.
 - `static` for everything a translation unit does not export; headers export
   only what another file needs.
-- Names are plain English words: `download_pump`, `streamcache_store_read_tag`,
-  `receiverpage_sync_switch`. No abbreviations that need a decoder ring.
+- Names are plain English words: `streampage_queue_tick`,
+  `streamcache_store_read_tag`, `sleeptimer_note_activity`. No
+  abbreviations that need a decoder ring.
 - Comments explain why, not what. A non-obvious order (marker before file, turn
   released last) gets the reason written down.
 - No `//`-style noise around obvious code; the block comments at the top of a

@@ -207,7 +207,8 @@ static bool restore_saved_track(void) {
 		fprintf(stderr, "queue: the remembered track is gone: %s\n", saved_track);
 		saved_pos = 0;
 	}
-	// A paused decoder's remembered position can predate a server import.
+	// A book keeps its own place, saved apart from the last-track record, and
+	// the two can disagree: finishing a book sends it back to its first file.
 	// The per-book checkpoint, not the generic last-track record, is authoritative.
 	char book[512], resume_file[512];
 	double resume_pos;
