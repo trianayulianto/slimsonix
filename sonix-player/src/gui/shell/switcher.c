@@ -603,7 +603,7 @@ void switcher_set_back_guard(lv_obj_t *screen, bool (*handler)(void)) {
 
 // The question the drag preview has to ask without moving anything: going back
 // now, does the page stay the same? Pages that keep a stack of their own --
-// Qobuz, Tidal, podcasts, every list that lives on one screen -- answer here,
+// Qobuz, Tidal, YTM, every list that lives on one screen -- answer here,
 // and the drag uses it to avoid drawing another screen's page underneath when
 // that is not where the release will land.
 void switcher_set_back_guard_peek(lv_obj_t *screen, bool (*peek)(void)) {

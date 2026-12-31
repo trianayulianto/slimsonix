@@ -700,7 +700,7 @@ static void refresh(bool force) {
 		}
 	}
 
-	// Left side button: lyrics on music, speed selector on books/podcasts, hidden on live radio.
+	// Left side button: lyrics on music, speed selector on books, hidden on live radio.
 	if (state.live) {
 		lv_obj_set_hidden(left_btn, true);
 	} else {

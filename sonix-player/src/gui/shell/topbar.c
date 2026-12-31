@@ -24,7 +24,6 @@
 #include "src/system/playback/device_state.h"
 #include "src/system/bluetooth/btreceiver.h"
 #include "src/system/device/led.h"
-#include "src/system/streaming/podcastcache.h"
 #include "src/system/device/power.h"
 #include "src/system/remote/sonixlink.h"
 #include "src/system/device/usb.h"
@@ -688,8 +687,7 @@ static void timer_update_cb(lv_timer_t *timer) {
 	// enough for plugging the charger in to show at once. What is on this poll
 	// is what nobody is standing over -- the playback colour, Wi-Fi transfer,
 	// DAC mode.
-	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate,
-						!state.live && podcastcache_is_episode(state.current_file),
+	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate, false,
 						!state.live && audio_get_dsd_multiple() > 0);
 	// Wi-Fi transfer takes the same route: its pattern stays lit, screen off
 	// included, for as long as the transfer is on. The switch rather than the

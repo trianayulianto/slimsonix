@@ -34,7 +34,6 @@ static const struct {
 } PROFILES[SLEEPTIMER_COUNT] = {
 	[SLEEPTIMER_MUSIC] = {"player", "sleep_timer", "sleep_minutes", "music"},
 	[SLEEPTIMER_AUDIOBOOK] = {"audiobook", "sleep_timer", "sleep_minutes", "audiobook"},
-	[SLEEPTIMER_PODCAST] = {"podcast", "sleep_timer", "sleep_minutes", "podcast"},
 };
 
 typedef struct {
@@ -286,7 +285,7 @@ void sleeptimer_note_playing(sleeptimer_kind_t kind) {
 	}
 	playing_kind = kind;
 	// All of them, not only the one named: whatever stopped playing has a
-	// countdown to put away, and going from an album to a podcast is both at
+	// countdown to put away, and going from an album to a book is both at
 	// once.
 	for (int i = 0; i < SLEEPTIMER_COUNT; i++) {
 		restart_locked((sleeptimer_kind_t)i);
@@ -334,7 +333,7 @@ bool sleeptimer_tick_needed(bool playing) {
 	}
 	bool auto_enabled = auto_settings.enabled;
 	// Only music and audiobooks can be armed by the automatic option, and only
-	// with a set clock. Podcasts, radio and the other external sources are none
+	// with a set clock. The radio and the other external sources are none
 	// of them, so waking every second for those would be all night with nothing
 	// to check. `playing_kind` is the one last told by the player under this
 	// lock, so it says which of them is actually on.

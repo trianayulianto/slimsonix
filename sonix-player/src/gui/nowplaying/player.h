@@ -5,7 +5,6 @@
 #include "src/gui/shell/gui.h"
 #include "src/system/library/library.h"
 #include "src/system/library/lyrics.h"
-#include "src/system/streaming/podcast.h" // podcast_feed_t
 
 #include "lvgl/lvgl.h"
 
@@ -175,14 +174,10 @@ bool player_play_audiobook_part(int index);
 void player_apply_seek_steps(void);
 
 // What the player's on-screen prev/next buttons do: seconds-sized skips on an
-// audiobook or podcast, previous/next track otherwise. The control centre
+// audiobook, previous/next track otherwise. The control centre
 // calls these so that it behaves exactly like the player.
 void player_screen_prev(void);
 void player_screen_next(void);
-
-// The feed of the episode being played, for the control centre's star button.
-// Returns true and fills id/feed when a podcast is playing.
-bool player_current_podcast_feed(long long *id_out, podcast_feed_t *feed_out);
 
 bool player_sheet_is_open(void);
 
@@ -249,7 +244,7 @@ void player_mode_changed(void);
 const lyrics_t *player_current_lyrics(void);
 void player_lyrics_search(void);
 
-// Whether the loaded track is a file on the card: not a stream, a podcast or an
+// Whether the loaded track is a file on the card: not a stream or an
 // audiobook.
 bool player_playing_local_file(void);
 void player_open_more_menu(lv_obj_t *anchor);
@@ -257,7 +252,6 @@ void player_open_more_menu(lv_obj_t *anchor);
 typedef enum {
 	PLAYER_KIND_MUSIC,
 	PLAYER_KIND_BOOK,
-	PLAYER_KIND_PODCAST,
 } player_kind_t;
 player_kind_t player_kind(void);
 void player_skip_icons(const lv_image_dsc_t **prev, const lv_image_dsc_t **next);

@@ -562,7 +562,7 @@ static void build_other_page(gui_config_t *cfg) {
 
 	// What a skip gesture means, and how far one step goes. The two settings
 	// live beside the remap row because they describe the buttons, not the
-	// music; a book or a podcast still has its own jump sizes.
+	// music; a book still has its own jump sizes.
 	lv_obj_t *skip_pills = NULL;
 	lv_obj_t *skip_card = settingsrow_pills(container, "settings_skip_buttons", &skip_pills);
 	skip_track_pill =

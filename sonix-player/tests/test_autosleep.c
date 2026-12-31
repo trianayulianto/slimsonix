@@ -331,9 +331,10 @@ static void test_tick_not_needed_for_ineligible_playback_or_unset_clock(void) {
 	sleeptimer_note_playing(SLEEPTIMER_AUDIOBOOK);
 	CHECK(sleeptimer_tick_needed(true));
 
-	// A podcast can never be auto-armed: keeping the tick alive for it would
-	// wake the player every second all night with nothing to check.
-	sleeptimer_note_playing(SLEEPTIMER_PODCAST);
+	// The radio and the Bluetooth receiver report no kind and can never be
+	// auto-armed: keeping the tick alive for them would wake the player every
+	// second all night with nothing to check.
+	sleeptimer_note_playing(SLEEPTIMER_COUNT);
 	CHECK(!sleeptimer_any_running());
 	CHECK(!sleeptimer_tick_needed(true));
 

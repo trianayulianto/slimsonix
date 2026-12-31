@@ -31,9 +31,6 @@
 #include "src/system/library/metadata.h"
 #include "src/system/playback/device_state.h"
 #include "src/system/core/lang.h"
-#include "src/gui/streaming/podcastcard.h"
-#include "src/gui/streaming/podcastpage.h"
-#include "src/system/streaming/podcastcache.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
@@ -1707,9 +1704,7 @@ static void open_queue_cb(void *user) {
 	trackmenu_open_queue();
 }
 
-// The same page without going through the menu: the player calls this when a
-// podcast is playing, where the overflow button becomes the episodes button --
-// and a podcast's episodes are exactly the queue.
+// The same page without going through the menu: the Glass skin's queue pill.
 void trackmenu_open_queue(void) {
 	player_sheet_close(false);
 	switch_screen(queue_screen);
@@ -1750,23 +1745,6 @@ static void open_album_cb(void *user) {
 	device_state_t state;
 	device_state_get(&state);
 	if (!state.current_file[0]) {
-		return;
-	}
-
-	// Podcasts come first, because there is no album to show: the other episodes
-	// are what is wanted. The feed id was kept by the sidecar file when the
-	// episode was downloaded; the "album" title alone would not do, because two
-	// podcasts can share a name and the catalogue is queried by id.
-	long long feed_id = 0;
-	if (podcastcache_feed_id(state.current_file, &feed_id)) {
-		device_state_t now;
-		device_state_get(&now);
-		player_sheet_close(false);
-		if (!podcastpage_open_feed(feed_id, now.metadata.album)) {
-			gui_notify_popup("trackmenu_podcast_failed");
-			return;
-		}
-		switcher_set_player_return(podcastcard_feed_screen);
 		return;
 	}
 
@@ -1875,16 +1853,6 @@ void trackmenu_details_open(const char *path) {
 }
 
 void trackmenu_open(lv_obj_t *anchor) {
-	// Two tables rather than one with the label patched at runtime, because of
-	// the string-extraction tool: it reads popover_item_t initialisers (see
-	// LABEL_STRUCTS in tools/extract_strings.py), not assignments. A
-	// "trackmenu_show_podcast" written with an equals sign would never reach the
-	// language files and would stay untranslated everywhere.
-	//
-	// The action behind both is the same: open_album_cb inspects where the
-	// playing file came from and decides for itself. Only the wording differs,
-	// because a podcast episode has no album and calling it one would be a
-	// borrowed term to make a menu line up.
 	static const popover_item_t ITEMS[] = {
 		{"trackmenu_queue", open_queue_cb, NULL},
 		{"add_to_playlist", add_to_playlist_cb, NULL},
@@ -1894,39 +1862,24 @@ void trackmenu_open(lv_obj_t *anchor) {
 		{"tags_find", find_tags_cb, NULL},
 		{"settings", open_settings_cb, NULL},
 	};
-	static const popover_item_t ITEMS_PODCAST[] = {
-		{"trackmenu_queue", open_queue_cb, NULL},
-		{"add_to_playlist", add_to_playlist_cb, NULL},
-		{"rating_menu", rate_cb, NULL},
-		{"trackmenu_show_podcast", open_album_cb, NULL},
-		{"details", open_details_cb, NULL},
-		{"tags_find", find_tags_cb, NULL},
-		{"settings", open_settings_cb, NULL},
-	};
-
 	device_state_t state;
 	device_state_get(&state);
-	bool podcast = state.current_file[0] && podcastcache_is_episode(state.current_file);
 
 	// The card folder's playlists are read only, so a local track has nowhere
 	// to be added. A streamed one still goes to the account's.
 	bool streamed = qobuzcache_track_id(state.current_file) > 0 || tidalcache_track_id(state.current_file) > 0 ||
 					ytmcache_owns(state.current_file);
-	const popover_item_t *source = podcast ? ITEMS_PODCAST : ITEMS;
-	int source_count =
-		podcast ? (int)(sizeof(ITEMS_PODCAST) / sizeof(ITEMS_PODCAST[0])) : (int)(sizeof(ITEMS) / sizeof(ITEMS[0]));
-	_Static_assert(sizeof(ITEMS) == sizeof(ITEMS_PODCAST), "items[] holds either list");
 	popover_item_t items[sizeof(ITEMS) / sizeof(ITEMS[0])];
 	int n = 0;
-	for (int i = 0; i < source_count; i++) {
-		if (source[i].action == add_to_playlist_cb && playlists_card_folder_mode() && !streamed) {
+	for (int i = 0; i < (int)(sizeof(ITEMS) / sizeof(ITEMS[0])); i++) {
+		if (ITEMS[i].action == add_to_playlist_cb && playlists_card_folder_mode() && !streamed) {
 			continue;
 		}
 		// Only a file on the card has tags to correct, or stars kept for it.
-		if ((source[i].action == find_tags_cb || source[i].action == rate_cb) && !player_playing_local_file()) {
+		if ((ITEMS[i].action == find_tags_cb || ITEMS[i].action == rate_cb) && !player_playing_local_file()) {
 			continue;
 		}
-		items[n++] = source[i];
+		items[n++] = ITEMS[i];
 	}
 	popover_show(anchor, items, n);
 }

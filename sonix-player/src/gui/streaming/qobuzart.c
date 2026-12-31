@@ -14,10 +14,7 @@
 
 #define ART_DIR ".local/qobuz-art"
 #define ART_TIMEOUT_SECS 15
-// Four megabytes, matching the player's own cover loader
-// (podcastcache_write_sidecars). The two limits have to agree: podcasts
-// routinely publish 3000x3000 covers, and a lower limit here would drop from
-// the list an image the player still shows.
+// Four megabytes: room for a 3000x3000 cover.
 #define ART_MAX_BYTES (4 * 1024 * 1024)
 
 typedef struct {

@@ -15,7 +15,6 @@
 #include "src/system/db/sqlite3.h"
 
 #include "src/system/library/albumart.h"
-#include "src/system/streaming/podcastcache.h"
 #include "src/system/image/art_shrink.h"
 #include "src/system/image/jpeg_planes.h"
 #include "src/system/image/jpeg_scaled.h"
@@ -1658,14 +1657,7 @@ bool cover_load_player_images(const char *filepath, int cover_w, int cover_h, co
 	int used = -1;
 	cover_build_t built = build_from_sources_at(filepath, false, reqs, n, results, &used, NULL);
 	if (built == COVER_BUILD_NONE) {
-		// A podcast episode with no cover file beside it: fetch it now, on the
-		// loader thread, which can afford to wait on a network request, then
-		// try again. This covers episodes started from the queue, whose tags
-		// carry the cover URL but whose jpg was never downloaded.
-		if (!podcastcache_ensure_cover(filepath)) {
-			return false;
-		}
-		built = build_from_sources_at(filepath, false, reqs, n, results, &used, NULL);
+		return false;
 	}
 	bool ok = (built == COVER_BUILD_OK);
 

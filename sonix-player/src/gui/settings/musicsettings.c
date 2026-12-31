@@ -2126,7 +2126,7 @@ static void endless_shuffle_cb(lv_event_t *e) {
 }
 
 // The sleep timer for music, which is the card, Tidal and Qobuz: one transport,
-// one timer. Books and podcasts have their own, on their own pages, because the
+// one timer. Books have their own, on their own page, because the
 // stretch that suits one is not the one that suits another.
 static settingsrow_duration_t sleep_row;
 

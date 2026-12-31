@@ -5,11 +5,10 @@
 
 // The sleep timers: the player stops by itself after a while.
 //
-// Three of them, one per kind of listening, because the answer is not the same
-// for all three. Half an hour is a reasonable way to fall asleep to music and a
-// poor way to fall asleep to a book, and somebody who sets one for podcasts at
-// bedtime does not want it counting down over an album the next morning. Each
-// keeps its own switch and its own length, in its own corner of the config.
+// Two of them, one per kind of listening, because the answer is not the same
+// for both. Half an hour is a reasonable way to fall asleep to music and a poor
+// way to fall asleep to a book. Each keeps its own switch and its own length,
+// in its own corner of the config.
 //
 // One rule decides when any of them counts. The countdown starts fresh at every
 // transition into playing and runs only while something of that kind is
@@ -20,8 +19,8 @@
 // timer that had stopped doing its job.
 //
 // Which kind is playing is not this file's business to work out: the player
-// knows, and tells it. Radio and the Bluetooth receiver are none
-// of the three -- there is no pause to give them -- so the player simply never
+// knows, and tells it. Radio and the Bluetooth receiver are
+// neither -- there is no pause to give them -- so the player simply never
 // names them.
 //
 // Each counts down against the monotonic clock rather than by adding up ticks,
@@ -30,11 +29,10 @@
 typedef enum {
 	SLEEPTIMER_MUSIC = 0, // the card, Tidal and Qobuz: one transport, one timer
 	SLEEPTIMER_AUDIOBOOK,
-	SLEEPTIMER_PODCAST,
 	SLEEPTIMER_COUNT,
 } sleeptimer_kind_t;
 
-// Reads all three out of the config.
+// Reads both out of the config.
 void sleeptimer_init(void);
 
 bool sleeptimer_enabled(sleeptimer_kind_t kind);
@@ -55,13 +53,13 @@ void sleeptimer_note_playing(sleeptimer_kind_t kind);
 // is set, and that kind is playing.
 bool sleeptimer_running(sleeptimer_kind_t kind);
 
-// True for any of the three, for a caller that only wants to know whether its
+// True for either of them, for a caller that only wants to know whether its
 // tick is worth running.
 bool sleeptimer_any_running(void);
 
 // Whether the one-second tick has work to do. It must stay alive while the
 // automatic option is on, the clock is set and music or an audiobook is playing,
-// so a window opening mid-track is noticed. Podcasts, radio and other external
+// so a window opening mid-track is noticed. Radio and other external
 // sources can never be auto-armed and do not keep it running; nor does a manual
 // stretch paused with playback. Callers that change the setting or the clock
 // re-check the window first, then ask this so the tick follows the setting too,

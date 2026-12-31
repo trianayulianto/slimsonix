@@ -24,9 +24,7 @@
 // takes 36..59 -- its twelve track hits and twelve album hits; the audiobook
 // list takes 60..71 for its twelve rows; one artist's records take 72..83; the
 // album carousel takes 84..89; and the cover at the head of an album's tracks
-// takes 90; the podcasts on the card take 91..102 for their twelve rows, 103
-// for the cover at the head of one of them and 104..107 for the episodes being
-// listened to; the Audiobookshelf book-detail screen takes 108; the
+// takes 90; 91..107 are free; the Audiobookshelf book-detail screen takes 108; the
 // playlists' grid takes 109..120; and the rows a grid of three or four columns
 // adds past the first dozen take 121..136 on the name lists and 137..152 on one
 // artist's records; the listening statistics take 153..164 for their rows --

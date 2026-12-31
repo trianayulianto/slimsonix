@@ -18,15 +18,11 @@
 #include "src/gui/settings/ccsettings.h"
 #include "src/gui/shell/powermenu.h"
 #include "src/gui/shell/scrolltext.h"
-#include "src/gui/streaming/podcastpage.h"
 #include "src/gui/wireless/sonixlink.h"
 #include "src/gui/wireless/wifitransfer.h"
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
 #include "src/system/playback/audiobook.h"
-#include "src/system/streaming/podcast.h"
-#include "src/system/streaming/podcastcache.h"
-#include "src/system/streaming/podcastsubs.h"
 #include "src/system/bluetooth/btreceiver.h"
 #include "src/system/audio/usbdac.h"
 #include "src/system/net/wifitransfer.h"
@@ -131,7 +127,6 @@ static lv_obj_t *sonixlink_btn;
 static lv_obj_t *peq_btn;
 static lv_obj_t *sleep_music_btn;
 static lv_obj_t *sleep_audiobook_btn;
-static lv_obj_t *sleep_podcast_btn;
 static lv_obj_t *wifi_transfer_btn;
 static lv_obj_t *gapless_btn;
 static lv_obj_t *rockbox_btn;
@@ -168,7 +163,6 @@ static const char *const button_key[QP_BTN_COUNT] = {
 	[QP_BTN_PEQ] = "peq",
 	[QP_BTN_SLEEP_MUSIC] = "sleep_music",
 	[QP_BTN_SLEEP_AUDIOBOOK] = "sleep_audiobook",
-	[QP_BTN_SLEEP_PODCAST] = "sleep_podcast",
 	[QP_BTN_WIFI_TRANSFER] = "wifi_transfer",
 	[QP_BTN_GAPLESS] = "gapless",
 	[QP_BTN_ROCKBOX] = "rockbox",
@@ -190,7 +184,6 @@ static const char *const button_tag[QP_BTN_COUNT] = {
 	[QP_BTN_PEQ] = "peq",
 	[QP_BTN_SLEEP_MUSIC] = "quickpanel_sleep_music",
 	[QP_BTN_SLEEP_AUDIOBOOK] = "quickpanel_sleep_audiobook",
-	[QP_BTN_SLEEP_PODCAST] = "quickpanel_sleep_podcast",
 	[QP_BTN_WIFI_TRANSFER] = "wifitransfer_title",
 	[QP_BTN_GAPLESS] = "musicsettings_gapless_playback",
 	// The page's own name, which no language translates.
@@ -451,34 +444,24 @@ static void refresh_now_playing_card(void) {
 	// next_cb already route through the player, which knows about books, so only
 	// the glyphs change here.
 	bool book = !state.live && audiobook_is_playing();
-	// A podcast is driven like an audiobook -- timed jumps instead of prev/next
-	// track -- but with its own intervals (podcast_skip_*), no repeat mode, and a
-	// star that follows the feed rather than the track. Same dressing as the
-	// player.
-	long long podcast_feed_id = 0;
-	player_current_podcast_feed(&podcast_feed_id, NULL);
-	bool podcast = !state.live && !book && podcastcache_is_episode(state.current_file);
-	bool skips = book || podcast;
-	int back = book ? audiobook_skip_back() : podcast ? podcast_skip_back() : 0;
-	int forward = book ? audiobook_skip_forward() : podcast ? podcast_skip_forward() : 0;
+	int back = book ? audiobook_skip_back() : 0;
+	int forward = book ? audiobook_skip_forward() : 0;
 	if (np_prev_icon) {
-		qp_img_src(np_prev_icon, !skips                       ? &icon_skip_back_large
+		qp_img_src(np_prev_icon, !book                        ? &icon_skip_back_large
 									   : back == AUDIOBOOK_SKIP_HUGE ? &icon_prev_60
 									   : back == AUDIOBOOK_SKIP_LONG ? &icon_prev_30
 																	 : &icon_prev_10);
 	}
 	if (np_next_icon) {
-		qp_img_src(np_next_icon, !skips                          ? &icon_skip_forward_large
+		qp_img_src(np_next_icon, !book                           ? &icon_skip_forward_large
 									   : forward == AUDIOBOOK_SKIP_HUGE ? &icon_next_60
 									   : forward == AUDIOBOOK_SKIP_LONG ? &icon_next_30
 																		: &icon_next_10);
 	}
 
-	// Repeat/shuffle goes away on both books and podcasts: a queue of episodes is
-	// not an album. The star goes away only on books; on a podcast it stays and
-	// follows the feed (see star_cb).
+	// Repeat/shuffle and the star go away on books.
 	if (np_repeat_btn) {
-		if (book || podcast) {
+		if (book) {
 			lv_obj_set_hidden(np_repeat_btn, true);
 		} else {
 			lv_obj_set_hidden(np_repeat_btn, false);
@@ -508,10 +491,6 @@ static void refresh_now_playing_card(void) {
 	long tidal_id = 0;
 	if (radio_current_station(&station)) {
 		fav = radio_fav_contains(station.uuid);
-	} else if (podcast) {
-		// On a podcast the star reports whether the feed is followed, exactly as
-		// the player's star does.
-		fav = podcastsubs_is_followed(podcast_feed_id);
 	} else if (ytmcache_owns(state.current_file)) {
 		fav = ytmsync_is_favorite(ytmcache_track_id(state.current_file));
 		ytmsync_favorites_refresh(player_ytm_favorites_changed);
@@ -967,8 +946,7 @@ static void play_cb(lv_event_t *e) {
 }
 
 // The control centre is an on-screen control, so its prev/next do what the
-// player's on-screen buttons do: on a podcast they seek by seconds rather than
-// changing episode, which stays with the physical side keys.
+// player's on-screen buttons do.
 static void next_cb(lv_event_t *e) {
 	(void)e;
 	player_screen_next();
@@ -1025,21 +1003,6 @@ static void star_cb(lv_event_t *e) {
 			radio_fav_remove(station.uuid);
 		} else {
 			radio_fav_add(&station);
-		}
-		refresh_now_playing_card();
-		player_refresh_now_playing();
-		return;
-	}
-
-	// A podcast: the star follows or unfollows the feed, like the player's, and
-	// reads the same source so the two stars cannot disagree.
-	long long feed_id = 0;
-	podcast_feed_t feed;
-	if (player_current_podcast_feed(&feed_id, &feed)) {
-		if (podcastsubs_is_followed(feed_id)) {
-			podcastsubs_unfollow(feed_id);
-		} else {
-			podcastsubs_follow(&feed);
 		}
 		refresh_now_playing_card();
 		player_refresh_now_playing();
@@ -1187,12 +1150,12 @@ static void order_load(void) {
 			continue;
 		}
 		// Crossfade, which the migration below is taking out on purpose, and the
-		// buttons that arrive into a panel already holding eight: the three sleep
+		// buttons that arrive into a panel already holding eight: the two sleep
 		// timers, Wi-Fi transfer and gapless. Appending them would change a
 		// panel nobody asked to change, so they wait among the unused ones, where
 		// the settings page shows them.
 		bool waits = i == QP_BTN_SLEEP_MUSIC || i == QP_BTN_SLEEP_AUDIOBOOK ||
-					 i == QP_BTN_SLEEP_PODCAST || i == QP_BTN_WIFI_TRANSFER || i == QP_BTN_GAPLESS ||
+					 i == QP_BTN_WIFI_TRANSFER || i == QP_BTN_GAPLESS ||
 					 i == QP_BTN_ROCKBOX || i == QP_BTN_BIT_PERFECT;
 		if ((saved_version < 2 && i == QP_BTN_FADE) || waits) {
 			hidden[hidden_n++] = (uint8_t)i;
@@ -1318,8 +1281,6 @@ static lv_obj_t *button_widget(quickpanel_button_t which) {
 		return sleep_music_btn;
 	case QP_BTN_SLEEP_AUDIOBOOK:
 		return sleep_audiobook_btn;
-	case QP_BTN_SLEEP_PODCAST:
-		return sleep_podcast_btn;
 	case QP_BTN_WIFI_TRANSFER:
 		return wifi_transfer_btn;
 	case QP_BTN_GAPLESS:
@@ -1539,8 +1500,6 @@ const lv_image_dsc_t *quickpanel_button_icon(quickpanel_button_t button) {
 		return &icon_sleep_music_quick;
 	case QP_BTN_SLEEP_AUDIOBOOK:
 		return &icon_sleep_audiobook_quick;
-	case QP_BTN_SLEEP_PODCAST:
-		return &icon_sleep_podcast_quick;
 	case QP_BTN_WIFI_TRANSFER:
 		return &icon_wifi_transfer_quick;
 	case QP_BTN_GAPLESS:
@@ -1645,7 +1604,6 @@ static void refresh_audio_buttons(void) {
 	circle_button_set_on(peq_btn, peq_get_enabled());
 	circle_button_set_on(sleep_music_btn, sleep_timer_armed(SLEEPTIMER_MUSIC));
 	circle_button_set_on(sleep_audiobook_btn, sleep_timer_armed(SLEEPTIMER_AUDIOBOOK));
-	circle_button_set_on(sleep_podcast_btn, sleep_timer_armed(SLEEPTIMER_PODCAST));
 	circle_button_set_on(wifi_transfer_btn, wifitransfer_get_enabled());
 	circle_button_set_on(rockbox_btn, rbdsp_enabled());
 	circle_button_set_on(bit_perfect_btn, audio_get_bit_perfect());
@@ -1936,10 +1894,10 @@ static void sonixlink_clicked_cb(lv_event_t *e) {
 // ---------------------------------------------------------------------------
 // The sleep timers
 //
-// Three switches for three timers, and what they are for is the switching OFF:
+// Two switches for two timers, and what they are for is the switching OFF:
 // "it is later than I thought, do not stop" is a thing somebody thinks with the
 // player already in their hand, without wanting to walk into the settings page
-// of whichever of the three is counting.
+// of whichever of the two is counting.
 //
 // Lit means it will actually stop the music, which is the switch AND a length:
 // the switch on with the wheels at 00:00 arms nothing (see sleeptimer.h), and a
@@ -1978,22 +1936,14 @@ static void sleep_audiobook_clicked_cb(lv_event_t *e) {
 	sleep_timer_clicked(SLEEPTIMER_AUDIOBOOK);
 }
 
-static void sleep_podcast_clicked_cb(lv_event_t *e) {
-	(void)e;
-	sleep_timer_clicked(SLEEPTIMER_PODCAST);
-}
-
 static void open_page(lv_obj_t *screen);
 
 // A hold opens the page that sets the length: the playback options for music,
-// the audiobook options, the podcast settings. Looked up at the press rather
-// than when the buttons are made, since not every one of those pages exists
-// by then.
+// the audiobook options. Looked up at the press rather than when the buttons
+// are made, since not every one of those pages exists by then.
 static void sleep_page_cb(lv_event_t *e) {
 	sleeptimer_kind_t kind = (sleeptimer_kind_t)(intptr_t)lv_event_get_user_data(e);
-	lv_obj_t *screen = kind == SLEEPTIMER_MUSIC		 ? musicsettings_playback_screen()
-					   : kind == SLEEPTIMER_AUDIOBOOK ? audiobooksettings_screen
-													  : podcastpage_settings_screen();
+	lv_obj_t *screen = kind == SLEEPTIMER_MUSIC ? musicsettings_playback_screen() : audiobooksettings_screen;
 	open_page(screen);
 }
 
@@ -2545,9 +2495,6 @@ static void pod_refresh_controls(void) {
 		case QP_BTN_SLEEP_AUDIOBOOK:
 			on = sleep_timer_armed(SLEEPTIMER_AUDIOBOOK);
 			break;
-		case QP_BTN_SLEEP_PODCAST:
-			on = sleep_timer_armed(SLEEPTIMER_PODCAST);
-			break;
 		case QP_BTN_ROCKBOX:
 			on = rbdsp_enabled();
 			disabled = pure;
@@ -2744,11 +2691,9 @@ static void pod_refresh_media(void) {
 	bool connecting = state.live && radio_is_connecting();
 	bool station_steps = state.live && radio_can_step();
 	bool book = !state.live && audiobook_is_playing();
-	bool podcast = !state.live && !book && podcastcache_is_episode(state.current_file);
-	bool skips = book || podcast;
-	int skip_back = book ? audiobook_skip_back() : podcast ? podcast_skip_back() : 0;
-	int skip_fwd = book ? audiobook_skip_forward() : podcast ? podcast_skip_forward() : 0;
-	int tr_key = ((int)state.status << 10) | (skip_back << 6) | (skip_fwd << 4) | (skips ? 8 : 0) |
+	int skip_back = book ? audiobook_skip_back() : 0;
+	int skip_fwd = book ? audiobook_skip_forward() : 0;
+	int tr_key = ((int)state.status << 10) | (skip_back << 6) | (skip_fwd << 4) | (book ? 8 : 0) |
 				 (state.live ? 1 : 0) | (connecting ? 2 : 0) | (station_steps ? 4 : 0);
 	if (tr_key != pod_last_tr_key) {
 		pod_last_tr_key = tr_key;
@@ -2757,11 +2702,11 @@ static void pod_refresh_media(void) {
 											   : &icon_play_large;
 		lv_image_set_src(pod_play_icon, play_glyph);
 
-		const lv_image_dsc_t *p_ico = !skips                          ? &icon_skip_back_large
+		const lv_image_dsc_t *p_ico = !book                           ? &icon_skip_back_large
 									  : skip_back == AUDIOBOOK_SKIP_HUGE ? &icon_prev_60
 									  : skip_back == AUDIOBOOK_SKIP_LONG ? &icon_prev_30
 																		 : &icon_prev_10;
-		const lv_image_dsc_t *n_ico = !skips                             ? &icon_skip_forward_large
+		const lv_image_dsc_t *n_ico = !book                              ? &icon_skip_forward_large
 									  : skip_fwd == AUDIOBOOK_SKIP_HUGE ? &icon_next_60
 									  : skip_fwd == AUDIOBOOK_SKIP_LONG ? &icon_next_30
 																		: &icon_next_10;
@@ -2890,10 +2835,6 @@ static void pod_create_all_buttons(lv_obj_t *home, int size) {
 	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_AUDIOBOOK], sleep_audiobook_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_AUDIOBOOK], sleep_page_cb, LV_EVENT_LONG_PRESSED,
 						(void *)(intptr_t)SLEEPTIMER_AUDIOBOOK);
-
-	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_PODCAST], sleep_podcast_clicked_cb, LV_EVENT_CLICKED, NULL);
-	lv_obj_add_event_cb(pod_btns[QP_BTN_SLEEP_PODCAST], sleep_page_cb, LV_EVENT_LONG_PRESSED,
-						(void *)(intptr_t)SLEEPTIMER_PODCAST);
 
 	lv_obj_add_event_cb(pod_btns[QP_BTN_WIFI_TRANSFER], wifi_transfer_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(pod_btns[QP_BTN_WIFI_TRANSFER], open_page_cb, LV_EVENT_LONG_PRESSED, wifitransfer_screen);
@@ -3442,7 +3383,7 @@ void quickpanel_init(gui_config_t *cfg) {
 	lv_obj_add_event_cb(peq_btn, peq_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(peq_btn, open_page_cb, LV_EVENT_LONG_PRESSED, peqpage_screen());
 
-	// Each of the three opens, on a long press, the page of its own kind of
+	// Each of the two opens, on a long press, the page of its own kind of
 	// listening, where its length is chosen.
 	sleep_music_btn = make_circle_button(row, &icon_sleep_music_quick);
 	lv_obj_add_event_cb(sleep_music_btn, sleep_music_clicked_cb, LV_EVENT_CLICKED, NULL);
@@ -3452,11 +3393,6 @@ void quickpanel_init(gui_config_t *cfg) {
 	lv_obj_add_event_cb(sleep_audiobook_btn, sleep_audiobook_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(sleep_audiobook_btn, sleep_page_cb, LV_EVENT_LONG_PRESSED,
 						(void *)(intptr_t)SLEEPTIMER_AUDIOBOOK);
-
-	sleep_podcast_btn = make_circle_button(row, &icon_sleep_podcast_quick);
-	lv_obj_add_event_cb(sleep_podcast_btn, sleep_podcast_clicked_cb, LV_EVENT_CLICKED, NULL);
-	lv_obj_add_event_cb(sleep_podcast_btn, sleep_page_cb, LV_EVENT_LONG_PRESSED,
-						(void *)(intptr_t)SLEEPTIMER_PODCAST);
 
 	// A tap opens the page with the server starting; a hold opens it as it is.
 	wifi_transfer_btn = make_circle_button(row, &icon_wifi_transfer_quick);

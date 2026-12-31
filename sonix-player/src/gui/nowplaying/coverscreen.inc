@@ -488,7 +488,7 @@ static void cvs_pill_show(void) {
 	}
 	cvs_pill_build(); // the skin may have changed since
 	cvs_mode_paint();
-	// Books and podcasts play in order; their pill has no mode buttons.
+	// Books play in order; their pill has no mode buttons.
 	bool music = player_kind() == PLAYER_KIND_MUSIC;
 	lv_obj_set_hidden(lv_obj_get_parent(cvs_pill_shuffle), !music);
 	lv_obj_set_hidden(lv_obj_get_parent(cvs_pill_repeat), !music);
