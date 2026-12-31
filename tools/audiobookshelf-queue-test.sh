@@ -120,7 +120,7 @@ STREAMTURN="$ROOT/sonix-player/src/system/streaming/streamturn.c"
 for registrant in \
 	"$ROOT/sonix-player/src/system/streaming/qobuzcache.c" \
 	"$ROOT/sonix-player/src/system/streaming/tidalcache.c" \
-	"$ROOT/sonix-player/src/system/streaming/podcastcache.c" \
+	"$ROOT/sonix-player/src/system/streaming/ytmcache.c" \
 	"$ROOT/sonix-player/src/system/streaming/abs_download.c"; do
 	grep -q 'streamturn_register_abandon(' "$registrant" ||
 		fail_assert "$(basename "$registrant") lost its streamturn abandon registration (§8.3 line 559)"

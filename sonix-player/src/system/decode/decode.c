@@ -2011,9 +2011,9 @@ static int mp3_probe_bitrate(decoder_t *dec) {
 // is written inside and the answer is immediate and exact. Without one, dr_mp3
 // reads the stream end to end, frame by frame -- and on a downloading file
 // those reads wait for the network, so counting means waiting for the whole
-// download, minutes on an hour-long podcast episode (feeds very often carry no
-// Xing header). A stalled download makes it worse: the count gives up halfway
-// and reports a duration proportional to what had arrived.
+// download, minutes on an hour-long recording. A stalled download makes it
+// worse: the count gives up halfway and reports a duration proportional to what
+// had arrived.
 //
 // So while the file is growing and the total is written nowhere, it is
 // estimated: total bytes (the server's Content-Length) divided by the bitrate

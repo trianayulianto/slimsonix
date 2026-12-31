@@ -29,17 +29,13 @@
 #define PATTERN_PCM_HI 4
 #define PATTERN_DSD_WHITE 11
 #define PATTERN_OFF 5 // the logical-0 state: all registers zero
-// Podcast purple: pattern 13, added by hand to the driver script by the user,
-// like 12 for transfers. (The first attempt used 10, the stock MQA rendering
-// pattern, which lit up magenta rather than purple.)
-#define PATTERN_PODCAST_PURPLE 13
 // Wi-Fi transfer: pattern 12, added by hand to the driver script
 // (leds_sgm31324_add.sh, regs="000E7D00686601010706"). Lit while a transfer is
 // active, and never turned off by the standby option: with the screen dark it
 // is the only sign the transfer server is running.
 #define PATTERN_WIFI_TRANSFER 12
 // Bluetooth receiver: pattern 14, blue at full brightness, added by hand to the
-// driver script like 12 and 13. Lit for as long as the mode is on, screen off
+// driver script like 12. Lit for as long as the mode is on, screen off
 // included -- it is the only sign the player is being used as a pair of
 // headphones.
 #define PATTERN_BT_RECEIVER 14
@@ -61,8 +57,7 @@ static int red_trigger_state = -1; // -1 unknown, 0 "none", 1 "breathing"
 static bool s_charging;
 static bool s_playing;
 static int s_rate;
-static bool s_podcast;		 // what is playing is a podcast episode
-static bool s_dsd;			 // ...or a DSD file, whatever its carrier rate
+static bool s_dsd;			 // a DSD file, whatever its carrier rate
 static bool s_wifi_transfer; // a Wi-Fi transfer is active
 static bool s_bt_receiver;	 // Bluetooth receiver mode is on
 static bool s_dac_active;	 // DAC mode is on: the gadget is up
@@ -155,10 +150,8 @@ static void apply(void) {
 	}
 	if (s_playing && s_rate > 0) {
 		// Playback always shows its colour (red while actually charging, the
-		// stock priority). A podcast has its own colour, purple, whatever the
-		// sample rate: it says what is being listened to, not how it is sampled.
+		// stock priority).
 		pattern = charging_now ? PATTERN_CHARGING_RED
-				  : s_podcast  ? PATTERN_PODCAST_PURPLE
 				  : s_dsd	   ? PATTERN_DSD_WHITE
 							   : rate_pattern(s_rate);
 	} else if (s_dac_streaming && s_dac_rate > 0) {
@@ -254,10 +247,9 @@ void led_set_on_charger(bool present) {
 	apply();
 }
 
-void led_update_playback(bool playing, int sample_rate, bool podcast, bool dsd) {
+void led_update_playback(bool playing, int sample_rate, bool dsd) {
 	s_playing = playing && sample_rate > 0;
 	s_rate = sample_rate;
-	s_podcast = podcast;
 	s_dsd = dsd;
 	if (s_playing) {
 		s_last_playing = time(NULL);

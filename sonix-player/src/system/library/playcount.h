@@ -11,7 +11,7 @@
 // (playcount_play_counts): a track of at least 30 seconds, played for half its
 // length or for four minutes. Only time actually playing counts -- not a pause,
 // not the device asleep -- and a track started again, by repeat-one or by hand,
-// is a new play. Stations, audiobooks and podcasts are never counted.
+// is a new play. Stations and audiobooks are never counted.
 //
 // What it works out goes to the player's own play counts (library_note_play,
 // for the Most played list, kept only for tracks the library has indexed).

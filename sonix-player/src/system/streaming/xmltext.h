@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 
-// The scanning helpers the RSS, OPML and radio pages share: find the next
+// The scanning helpers the radio reads feeds with: find the next
 // markup outside CDATA, find a start/end tag by name, decode entities, read an
 // attribute, and strip HTML from a display string.
 //

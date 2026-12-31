@@ -132,12 +132,11 @@ static size_t pos = 0;	// where playback is, as an index into `order`
 static bool custom_queue = false;
 static playback_mode_t mode = PLAYBACK_MODE_NORMAL;
 
-// A queue whose order is part of its content: podcast episodes.
+// A queue whose order is part of its content: the parts of an audiobook.
 //
 // Other queues are a set of tracks an order can be applied to -- alphabetical,
-// random, looping -- and which one is a preference. A queue of episodes is a
-// sequence, newest going back in time, and shuffling it is not another order
-// but a broken one.
+// random, looping -- and which one is a preference. The parts of a book are a
+// sequence, and shuffling it is not another order but a broken one.
 //
 // Hence this flag: the queue carries its own order, and neither shuffle nor
 // repeat touch it. It clears itself with every new queue (playlist_clear).
@@ -1293,16 +1292,15 @@ bool playlist_advance_auto(char *out, size_t out_size) {
 
 	// Play this track once, then stop -- regardless of what follows in the queue.
 	// Asked before the shuffle/repeat modes, because it is a deliberate "no next
-	// track" rather than a queue that ran out. An ordered queue is a podcast's
-	// episodes, where this music mode has nothing to say: it plays straight on.
+	// track" rather than a queue that ran out. An ordered queue is an audiobook's
+	// parts, where this music mode has nothing to say: it plays straight on.
 	if (mode == PLAYBACK_MODE_STOP_AFTER && !ordered_queue) {
 		return false;
 	}
 
 	// A queue that carries its own order is played straight through: one step
-	// forward, then stop. Shuffle and repeat mean nothing on a sequence of
-	// episodes, which is also why the player hides that button during a
-	// podcast.
+	// forward, then stop. Shuffle and repeat mean nothing on the parts of
+	// a book, which is also why the player hides that button on one.
 	if (ordered_queue) {
 		if (pos + 1 >= entry_count) {
 			return false;

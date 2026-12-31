@@ -13,7 +13,6 @@
 #include "src/system/library/listeningstats.h"
 #include "src/system/playback/audiobook.h"
 #include "src/system/playback/device_state.h"
-#include "src/system/streaming/podcastcache.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/ytmstats.h"
 
@@ -44,7 +43,7 @@ static pthread_mutex_t play_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct {
 	char file[512];
 	unsigned generation; // moves at the start of each play, and when one ends
-	bool skip;			 // a station, an audiobook or a podcast: never counted
+	bool skip;			 // a station or an audiobook: never counted
 	bool counted; // already added to the library's play count
 	bool was_playing;
 	double listened;
@@ -132,7 +131,7 @@ static void tick_cb(lv_timer_t *timer) {
 	bool playing = audio_get_status() == AUDIO_STATUS_PLAYING;
 	double position = 0.0, duration = 0.0;
 	audio_get_progress(&position, &duration);
-	bool skip = radio_is_active() || audiobook_is_playing() || podcastcache_is_episode(file);
+	bool skip = radio_is_active() || audiobook_is_playing();
 
 	pthread_mutex_lock(&play_lock);
 	double t = boot_seconds();

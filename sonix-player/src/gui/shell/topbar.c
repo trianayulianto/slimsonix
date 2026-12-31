@@ -687,7 +687,7 @@ static void timer_update_cb(lv_timer_t *timer) {
 	// enough for plugging the charger in to show at once. What is on this poll
 	// is what nobody is standing over -- the playback colour, Wi-Fi transfer,
 	// DAC mode.
-	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate, false,
+	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate,
 						!state.live && audio_get_dsd_multiple() > 0);
 	// Wi-Fi transfer takes the same route: its pattern stays lit, screen off
 	// included, for as long as the transfer is on. The switch rather than the

@@ -43,9 +43,6 @@
 #include "src/system/streaming/audiobookshelf.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
-#include "src/system/streaming/podcastcache.h"
-#include "src/system/streaming/podcastsubs.h"
-#include "src/system/streaming/podcaststate.h"
 #include "src/system/streaming/radio.h"
 #include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
@@ -906,8 +903,6 @@ static void card_databases_detach(void) {
 	// card's .local tree is going away under every in-flight or fresh fetch.
 	abs_cover_quiesce();
 
-	podcaststate_set_root(NULL);
-
 	logging_suspend_for_usb(); // closes the on-card log file
 	btlog_card_release();
 	playcount_flush(); // listening time not yet written to the statistics
@@ -971,9 +966,6 @@ static void card_databases_attach(const char *root) {
 	subsoniccache_set_root(root);
 	tidalcache_set_root(root);
 	ytmcache_set_root(root);
-	podcastcache_set_root(root);
-	podcastsubs_set_root(root);
-	podcaststate_set_root(root);
 	abs_cover_set_root(root); // §9.3: the cover cache reattaches with the card
 
 	// The log, from the setting rather than from a remembered flag: a flag does
@@ -998,7 +990,6 @@ void storage_card_files_recheck(void) {
 	library_reopen_if_replaced();
 	audiobookdb_reopen_if_replaced();
 	radio_store_reopen_if_replaced();
-	podcastsubs_reload_if_replaced();
 	cover_cache_reopen_if_replaced();
 }
 
@@ -1929,7 +1920,7 @@ static bool mapped_action_repeats(keymap_button_t button) {
 // The step is deliberately coarse and constant for the whole hold: a ramp
 // reads well on a screen where the position is visible; with the player in a
 // pocket, "so many seconds per second" is the thing a thumb can aim with.
-// The size comes from the cached interval (keymap/music, or the book/podcast
+// The size comes from the cached interval (keymap/music, or the book
 // setting), and Seek mode decides whether a short press already moves.
 // ---------------------------------------------------------------------------
 #define SEEK_HOLD_MS 500	 // held this long: it is a seek, not a skip

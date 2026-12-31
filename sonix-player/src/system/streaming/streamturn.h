@@ -50,7 +50,7 @@ typedef void (*streamturn_abandon_fn)(void);
 void streamturn_register_abandon(streamturn_abandon_fn fn);
 
 // How many abandon callbacks the linked player registers. The four names are
-// the registrants of this tree: qobuzcache, tidalcache, podcastcache and the
+// the registrants of this tree: qobuzcache, tidalcache, ytmcache and the
 // ABS download queue (§8.3 line 559). The table capacity in streamturn.c
 // carries this count plus deliberate margin, and a static assertion holds the
 // two together, so a fifth registrant that forgets to raise either constant

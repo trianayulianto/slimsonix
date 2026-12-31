@@ -62,9 +62,6 @@
 #include "src/system/core/panel.h"
 #include "src/system/streaming/qobuzcache.h"
 #include "src/system/streaming/subsoniccache.h"
-#include "src/system/streaming/podcastcache.h"
-#include "src/system/streaming/podcastsubs.h"
-#include "src/system/streaming/podcaststate.h"
 #include "src/system/streaming/tidalcache.h"
 #include "src/system/streaming/ytmcache.h"
 #include "src/system/streaming/ytm.h"
@@ -164,8 +161,7 @@ static void host_open_browser_cb(lv_timer_t *timer) {
 // A track that may be missing from the card and still play: the streaming caches
 // fetch it again when its turn comes. Not something to take out of a queue.
 static bool fetched_on_demand(const char *path) {
-	return ytmcache_owns(path) || qobuzcache_owns(path) || tidalcache_owns(path) || subsoniccache_owns(path) ||
-		   podcastcache_owns(path);
+	return ytmcache_owns(path) || qobuzcache_owns(path) || tidalcache_owns(path) || subsoniccache_owns(path);
 }
 
 // Whether the file behind a queue entry is there. A track of a cue sheet is a
@@ -2841,7 +2837,6 @@ int main(int argc, char **argv) {
 	subsoniccache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	tidalcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	ytmcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-	podcastcache_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// §9.3: the authenticated Audiobookshelf cover cache lives beside the
 	// other streaming caches, on the same card with the same lifecycle.
 #ifdef HOST_BUILD
@@ -2856,8 +2851,6 @@ int main(int argc, char **argv) {
 #else
 	abs_cover_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 #endif
-	podcastsubs_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
-	podcaststate_set_root(card_root && card_root[0] ? card_root : gui_cfg.sd_root_path);
 	// Rows pointing into the stream caches are dropped once at boot: a cache
 	// file may be gone, and starring a streamed track goes to the account
 	// rather than to the local database.
@@ -2882,8 +2875,8 @@ int main(int argc, char **argv) {
 	// switch is on, which the same config read decides.
 	sonixlink_init();
 
-	// The sleep timers, as they were left. Before the interface: the music,
-	// audiobook and podcast pages read their switch and their wheels while
+	// The sleep timers, as they were left. Before the interface: the music
+	// and audiobook pages read their switch and their wheels while
 	// they are built, and read before this they all say off, 0 minutes.
 	sleeptimer_init();
 

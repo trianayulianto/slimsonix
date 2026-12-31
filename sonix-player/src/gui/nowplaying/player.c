@@ -5208,7 +5208,7 @@ static void update_progress(void) {
 
 	// The status LED follows playback promptly from here (the battery poll
 	// only comes round once a minute). Only writes when the colour changes.
-	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate, false,
+	led_update_playback(state.status == AUDIO_STATUS_PLAYING, state.stream_sample_rate,
 						!state.live && audio_get_dsd_multiple() > 0);
 
 	// Where the book got to. Not the same thing as "remember track" below and

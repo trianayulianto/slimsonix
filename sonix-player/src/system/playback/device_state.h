@@ -101,7 +101,7 @@ bool device_state_play_index(library_index_t *ix, int start_index);
 // follow it instead of the file's folder.
 void device_state_play_list(const char *const *list, int count, int start_index);
 
-// For a queue whose order is its content (a podcast's episodes): neither
+// For a queue whose order is its content (an audiobook's parts): neither
 // shuffle nor repeat touch it. See playlist_load_paths_ordered().
 void device_state_play_list_ordered(const char *const *list, int count, int start_index);
 // The same, starting `position` seconds into the first track: a folder book
