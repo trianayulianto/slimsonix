@@ -10,6 +10,7 @@
 #include <utime.h>
 #include <unistd.h>
 
+#include "src/system/library/library.h"
 #include "src/system/device/system.h"
 #include "src/system/net/http.h"
 #include "src/system/core/utils.h"
@@ -43,7 +44,7 @@ const char *podcastdl_root(void) {
 	if (!sd || !sd[0]) {
 		root[0] = '\0';
 	} else {
-		snprintf(root, sizeof(root), "%.480s/%s", sd, PODCASTDL_FOLDER);
+		snprintf(root, sizeof(root), "%.480s/%s", sd, LIBRARY_PODCAST_FOLDER);
 	}
 	return root;
 }

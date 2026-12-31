@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "src/gui/fonts/fonts.h"
+#include "src/system/library/library.h"
 #include "src/system/playback/sleeptimer.h"
 #include "src/gui/shell/icons.h"
 #include "src/gui/shell/keyboard.h"
@@ -2980,7 +2981,7 @@ static void build_card_empty(lv_obj_t *parent) {
 	lv_obj_set_scrollable(tree, false);
 	lv_obj_set_event_bubble(tree, true);
 	lv_obj_t *tree_text = lv_label_create(tree);
-	lv_label_set_text_fmt(tree_text, "%s/\n    %s/\n        cover.jpg\n        2026-10-05 %s.mp3", PODCASTDL_FOLDER,
+	lv_label_set_text_fmt(tree_text, "%s/\n    %s/\n        cover.jpg\n        2026-10-05 %s.mp3", LIBRARY_PODCAST_FOLDER,
 						  tr("podcast_tree_show"), tr("podcast_tree_episode"));
 	lv_obj_add_style(tree_text, &theme_style_text, 0);
 	lv_obj_set_style_text_font(tree_text, &font_ui_18, 0);

@@ -8,7 +8,7 @@
 
 // Podcast episodes kept on the card for good, as ordinary files:
 //
-//   <card>/Podcast/<podcast title>/<episode title>.<ext>
+//   <card>/Podcast/<podcast title>/<episode title>.<ext>   (LIBRARY_PODCAST_FOLDER)
 //
 // with the podcast's artwork beside them as cover.jpg (or cover.png), each
 // file's modification time set to the episode's publication date, and a
@@ -19,8 +19,6 @@
 // One download at a time, on a thread of its own. The file is written under a
 // hidden ".<name>.part" and renamed when complete, so a cut download never
 // shows up as an episode.
-
-#define PODCASTDL_FOLDER "Podcast"
 
 typedef enum {
 	PODCASTDL_IDLE,

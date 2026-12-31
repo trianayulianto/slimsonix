@@ -405,7 +405,7 @@ TEST_BINS = build_tests/test_range_http build_tests/test_direct_opus build_tests
 			build_tests/test_streampage_prefetch build_tests/test_tubesim \
 			build_tests/test_dacfilter build_tests/test_ytm_auth build_tests/test_ytm_album build_tests/test_ytm_playlist \
 			build_tests/test_ytmcache_file build_tests/test_usb_pin build_tests/test_zipread \
-			build_tests/test_queuerestore
+			build_tests/test_queuerestore build_tests/test_libraryfolders
 
 test: $(TEST_BINS)
 	./build_tests/test_stream_output
@@ -435,6 +435,7 @@ test: $(TEST_BINS)
 	./build_tests/test_usb_pin
 	./build_tests/test_zipread
 	./build_tests/test_queuerestore
+	./build_tests/test_libraryfolders
 	python3 ../scripts/check_languages.py
 
 # The headers are prerequisites so that editing one rebuilds the test, but they
@@ -457,6 +458,10 @@ build_tests/test_usb_pin: tests/test_usb_pin.c src/system/device/usb_pin.c src/s
 
 build_tests/test_queuerestore: tests/test_queuerestore.c src/system/playback/queuerestore.c \
 							   src/system/playback/queuerestore.h
+	@mkdir -p build_tests
+	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
+
+build_tests/test_libraryfolders: tests/test_libraryfolders.c src/system/library/library.h
 	@mkdir -p build_tests
 	$(CC) $(TEST_CFLAGS) -o $@ $(filter %.c,$^)
 

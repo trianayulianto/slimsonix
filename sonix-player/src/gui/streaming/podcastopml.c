@@ -16,6 +16,7 @@
 #include "src/gui/shell/theme.h"
 #include "src/gui/shell/toast.h"
 #include "src/gui/streaming/podcastpage.h"
+#include "src/system/library/library.h"
 #include "src/system/core/lang.h"
 #include "src/system/core/utils.h"
 #include "src/system/device/system.h"
@@ -724,11 +725,11 @@ static void export_write(void) {
 	}
 	char message[400];
 	if (n == total && n == 1) {
-		snprintf(message, sizeof(message), tr("podcast_opml_exported_one"), PODCASTDL_FOLDER "/" EXPORT_NAME);
+		snprintf(message, sizeof(message), tr("podcast_opml_exported_one"), LIBRARY_PODCAST_FOLDER "/" EXPORT_NAME);
 	} else if (n == total) {
-		snprintf(message, sizeof(message), tr("podcast_opml_exported"), n, PODCASTDL_FOLDER "/" EXPORT_NAME);
+		snprintf(message, sizeof(message), tr("podcast_opml_exported"), n, LIBRARY_PODCAST_FOLDER "/" EXPORT_NAME);
 	} else {
-		snprintf(message, sizeof(message), tr("podcast_opml_exported_some"), n, PODCASTDL_FOLDER "/" EXPORT_NAME,
+		snprintf(message, sizeof(message), tr("podcast_opml_exported_some"), n, LIBRARY_PODCAST_FOLDER "/" EXPORT_NAME,
 				 total - n);
 	}
 	confirm_notice("podcast_opml_export", message);

@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <strings.h>
 
 // The music index.
 //
@@ -34,6 +35,17 @@ bool library_reopen_if_replaced(void);
 
 // How many tracks the index currently holds.
 int library_track_count(void);
+
+// The folder at the root of the card that holds podcast episodes. The music
+// scan never reads it: episodes already on a card are ordinary audio files, and
+// would otherwise turn up among the tracks, albums and artists.
+#define LIBRARY_PODCAST_FOLDER "Podcast"
+
+// Whether `name`, a folder at the root of the card, is that one. The card is
+// FAT, so the case of the name says nothing.
+static inline bool library_is_podcast_folder(const char *name) {
+	return strcasecmp(name, LIBRARY_PODCAST_FOLDER) == 0;
+}
 
 // ---------------------------------------------------------------------------
 // Scanning

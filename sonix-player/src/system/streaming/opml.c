@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "src/system/library/library.h"
 #include "src/system/streaming/podcastdl.h"
 
 // An export from a phone app with a few hundred podcasts is well under a
@@ -64,7 +65,7 @@ int opml_find_files(const char *card_root, char (*out)[512], int max) {
 	}
 	int count = find_in(card_root, out, 0, max);
 	char folder[512];
-	snprintf(folder, sizeof(folder), "%.480s/%s", card_root, PODCASTDL_FOLDER);
+	snprintf(folder, sizeof(folder), "%.480s/%s", card_root, LIBRARY_PODCAST_FOLDER);
 	count = find_in(folder, out, count, max);
 	qsort(out, (size_t)count, sizeof(out[0]), path_cmp);
 	return count;

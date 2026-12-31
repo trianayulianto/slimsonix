@@ -4,7 +4,6 @@
 
 #include "src/system/library/audiobookdb.h"
 #include "src/system/playback/playlist.h"
-#include "src/system/streaming/podcastdl.h"
 
 #include <ctype.h>
 #include <dirent.h>
@@ -5691,7 +5690,7 @@ static bool walked_subdir(const char *path, const struct dirent *de, int depth, 
 	if (!is_dir) {
 		return false;
 	}
-	if (depth == 0 && (strcasecmp(name, AUDIOBOOKDB_FOLDER) == 0 || strcasecmp(name, PODCASTDL_FOLDER) == 0)) {
+	if (depth == 0 && (strcasecmp(name, AUDIOBOOKDB_FOLDER) == 0 || library_is_podcast_folder(name))) {
 		return false;
 	}
 	return !(depth == 0 && scan_folder_skipped(name));
@@ -5792,10 +5791,10 @@ static void scan_directory(const char *path, int depth) {
 
 		if (S_ISDIR(st.st_mode)) {
 			folder_sig_add(&sig, de->d_name, true);
-			// The audiobooks have an index of their own (audiobookdb.h), and the
-			// downloaded podcasts a page of their own (podcastdl.h).
+			// The audiobooks have an index of their own (audiobookdb.h), and
+			// podcast episodes are not music.
 			if (depth == 0 && (strcasecmp(de->d_name, AUDIOBOOKDB_FOLDER) == 0 ||
-							   strcasecmp(de->d_name, PODCASTDL_FOLDER) == 0)) {
+							   library_is_podcast_folder(de->d_name))) {
 				continue;
 			}
 			if (depth == 0 && scan_folder_skipped(de->d_name)) {
@@ -6463,7 +6462,7 @@ static void update_folder(const char *path, int depth, walk_t *w) {
 				dirs_listed = false;
 			}
 			if (depth == 0 && (strcasecmp(de->d_name, AUDIOBOOKDB_FOLDER) == 0 ||
-							   strcasecmp(de->d_name, PODCASTDL_FOLDER) == 0)) {
+							   library_is_podcast_folder(de->d_name))) {
 				continue;
 			}
 			if (depth == 0 && scan_folder_skipped(de->d_name)) {
