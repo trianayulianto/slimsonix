@@ -68,10 +68,10 @@ SLOTS=$(sed -n 's/^#define COVERLOADER_SLOTS \([0-9][0-9]*\)$/\1/p' "$PLAYER/src
 	fail "§9.4: the detail slot never raised COVERLOADER_SLOTS to at least 109"
 grep -q "define COVERLOADER_ABS_DETAIL 108" "$PLAYER/src/gui/nowplaying/coverloader.h" ||
 	fail "§9.4: the detail slot number is missing from coverloader.h"
-# qobuzart stays unauthenticated, per §9.4: no ABS integration, no token/ABS
+# streamart stays unauthenticated, per §9.4: no ABS integration, no token/ABS
 # URL surface may reach it.
-if grep -qiE "abs_cover|audiobookshelf|Bearer|Authorization" "$PLAYER/src/gui/streaming/qobuzart.c"; then
-	fail "§9.4: qobuzart received ABS integration it must never get"
+if grep -qiE "abs_cover|audiobookshelf|Bearer|Authorization" "$PLAYER/src/gui/streaming/streamart.c"; then
+	fail "§9.4: streamart received ABS integration it must never get"
 fi
 # The full-screen viewer stays a local-path page: it never networked, and the
 # §9.3 ownership rule (hash-named cache files, no tokens) holds there too.

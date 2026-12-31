@@ -21,7 +21,7 @@
 #include "src/gui/shell/icons.h"
 #include "src/gui/nowplaying/player.h"
 #include "src/gui/shell/popover.h"
-#include "src/gui/streaming/qobuzart.h"
+#include "src/gui/streaming/streamart.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/shell/spinner.h"
 #include "src/gui/shell/switcher.h"
@@ -2081,7 +2081,7 @@ static void do_logout(void *user) {
 	tidalsync_forget();
 	// And the tracks downloaded for that account are of no use to anyone.
 	tidalcache_clear();
-	// Not the covers: that directory is shared with Qobuz (see qobuzart.h),
+	// Not the covers: that directory is shared with Qobuz (see streamart.h),
 	// and clearing it here would force a service unrelated to this sign-out to
 	// download its own again.
 	rebuild_home();
@@ -2304,7 +2304,7 @@ static void home_loaded_cb(lv_event_t *e) {
 	// The card may have been inserted or removed since the page was built, and
 	// without a card there is nowhere to download to.
 	tidalcache_set_root(storage_sd_root());
-	qobuzart_set_root(storage_sd_root());
+	streamart_set_root(storage_sd_root());
 
 	// Every showcase is tried again: the one that did not answer last time may
 	// well have been a one-second disconnection.
@@ -2373,7 +2373,7 @@ void tidalpage_init(gui_config_t *cfg) {
 	streampage_queue_init(&queue, &QUEUE_OPS);
 	lv_timer_create(queue_watch_cb, 1000, NULL);
 	streampage_art_init(&art);
-	qobuzart_set_root(storage_sd_root());
+	streamart_set_root(storage_sd_root());
 
 	tidalcache_set_root(storage_sd_root());
 	rebuild_home();

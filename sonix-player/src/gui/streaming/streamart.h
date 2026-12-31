@@ -1,5 +1,5 @@
-#ifndef QOBUZART_H
-#define QOBUZART_H
+#ifndef STREAMART_H
+#define STREAMART_H
 
 #include <stdbool.h>
 
@@ -20,20 +20,20 @@
 // kilobytes in total, and refetching every time would waste far more than the
 // space it occupies.
 //
-// Tidal uses this too, despite the filename: nothing in here knows about Qobuz.
-// A URL goes in, an image comes out, and the name it is stored under is the MD5
+// Every service uses this and nothing in here knows about any of them: a URL
+// goes in, an image comes out, and the name it is stored under is the MD5
 // of that URL, so two services cannot collide even deliberately.
 
 // How many list rows may have a cover in flight: the rows that fit on screen,
 // plus margin for scrolling.
-#define QOBUZART_SLOTS 12
+#define STREAMART_SLOTS 12
 
 // Cover URLs are long but not unbounded.
-#define QOBUZART_URL_MAX 512
+#define STREAMART_URL_MAX 512
 
 // Where to keep the images. NULL or empty disables everything (no card, no
 // covers).
-void qobuzart_set_root(const char *sd_root);
+void streamart_set_root(const char *sd_root);
 
 // The slots have one owner at a time, and `owner` is what says who.
 //
@@ -49,20 +49,20 @@ void qobuzart_set_root(const char *sd_root);
 
 // Requests the cover at `url`, square, `size` pixels, for `slot`. Returns
 // immediately. Any earlier request on this slot is abandoned.
-void qobuzart_request(const void *owner, int slot, const char *url, int size);
+void streamart_request(const void *owner, int slot, const char *url, int size);
 
 // Forgets the slot: anything in flight is abandoned and anything ready is
 // freed. Does nothing when the slots are owned by someone else.
-void qobuzart_release(const void *owner, int slot);
+void streamart_release(const void *owner, int slot);
 
 // Collects a finished image. False while the thread is still working on it, and
 // false when there was nothing to show; `finished` says which of the two, so
 // the caller can stop asking. For a caller that no longer owns the slots it is
 // always false with `finished` true.
-bool qobuzart_take(const void *owner, int slot, cover_image_t *out, bool *finished);
+bool streamart_take(const void *owner, int slot, cover_image_t *out, bool *finished);
 
 // Throws away the downloaded images. Goes with logging out: they were the
 // covers of what that account was listening to.
-void qobuzart_clear(void);
+void streamart_clear(void);
 
-#endif /* QOBUZART_H */
+#endif /* STREAMART_H */

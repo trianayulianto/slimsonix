@@ -15,7 +15,7 @@
 #define ART_DROP_DELAY_MS 20000
 
 static bool any_pending(streampage_art_t *art) {
-	for (int i = 0; i < QOBUZART_SLOTS; i++) {
+	for (int i = 0; i < STREAMART_SLOTS; i++) {
 		if (art->slot_owner[i] >= 0) {
 			return true;
 		}
@@ -30,10 +30,10 @@ static void art_wake(streampage_art_t *art) {
 }
 
 static void release_slot(streampage_art_t *art, int slot) {
-	if (slot < 0 || slot >= QOBUZART_SLOTS) {
+	if (slot < 0 || slot >= STREAMART_SLOTS) {
 		return;
 	}
-	qobuzart_release(&art->owner, slot);
+	streamart_release(&art->owner, slot);
 	art->slot_owner[slot] = -1;
 }
 
@@ -50,14 +50,14 @@ static void art_poll_cb(lv_timer_t *timer) {
 		return;
 	}
 
-	for (int slot = 0; slot < QOBUZART_SLOTS; slot++) {
+	for (int slot = 0; slot < STREAMART_SLOTS; slot++) {
 		int row = art->slot_owner[slot];
 		if (row < 0 || row >= STREAMPAGE_ART_ROWS || !art->thumbs[row]) {
 			continue;
 		}
 		cover_image_t image;
 		bool finished = false;
-		if (!qobuzart_take(&art->owner, slot, &image, &finished)) {
+		if (!streamart_take(&art->owner, slot, &image, &finished)) {
 			if (finished) {
 				art->art_failed[row] = true; // failed: never ask again
 				freed = true;
@@ -122,7 +122,7 @@ static void art_request_visible(streampage_art_t *art) {
 
 		// Already queued for this row?
 		bool queued = false;
-		for (int slot = 0; slot < QOBUZART_SLOTS && !queued; slot++) {
+		for (int slot = 0; slot < STREAMART_SLOTS && !queued; slot++) {
 			queued = art->slot_owner[slot] == row;
 		}
 		if (queued) {
@@ -130,7 +130,7 @@ static void art_request_visible(streampage_art_t *art) {
 		}
 
 		int free_slot = -1;
-		for (int slot = 0; slot < QOBUZART_SLOTS && free_slot < 0; slot++) {
+		for (int slot = 0; slot < STREAMART_SLOTS && free_slot < 0; slot++) {
 			if (art->slot_owner[slot] < 0) {
 				free_slot = slot;
 			}
@@ -141,7 +141,7 @@ static void art_request_visible(streampage_art_t *art) {
 
 		art->slot_owner[free_slot] = row;
 		art_wake(art);
-		qobuzart_request(&art->owner, free_slot, art->cover_url[row], STREAMPAGE_ART_THUMB);
+		streamart_request(&art->owner, free_slot, art->cover_url[row], STREAMPAGE_ART_THUMB);
 	}
 }
 
@@ -162,7 +162,7 @@ void streampage_art_note_row(streampage_art_t *art, int index, lv_obj_t *thumb, 
 // The rows all go at once (lv_obj_clean): the pointers have to be forgotten
 // first, or the thumbnail pass writes to dead objects.
 void streampage_art_forget_rows(streampage_art_t *art) {
-	for (int slot = 0; slot < QOBUZART_SLOTS; slot++) {
+	for (int slot = 0; slot < STREAMART_SLOTS; slot++) {
 		release_slot(art, slot);
 	}
 	for (int row = 0; row < STREAMPAGE_ART_ROWS; row++) {
@@ -184,7 +184,7 @@ void streampage_art_forget_rows(streampage_art_t *art) {
 // will not, and clearing it would send the same failing requests again at every
 // visit.
 static void art_drop_pictures(streampage_art_t *art) {
-	for (int slot = 0; slot < QOBUZART_SLOTS; slot++) {
+	for (int slot = 0; slot < STREAMART_SLOTS; slot++) {
 		release_slot(art, slot);
 	}
 	for (int row = 0; row < STREAMPAGE_ART_ROWS; row++) {
@@ -241,7 +241,7 @@ void streampage_art_attach(streampage_art_t *art, lv_obj_t *screen) {
 }
 
 void streampage_art_init(streampage_art_t *art) {
-	for (int i = 0; i < QOBUZART_SLOTS; i++) {
+	for (int i = 0; i < STREAMART_SLOTS; i++) {
 		art->slot_owner[i] = -1;
 	}
 	art->timer = lv_timer_create(art_poll_cb, 120, art);

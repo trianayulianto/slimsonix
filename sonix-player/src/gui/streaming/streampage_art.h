@@ -3,7 +3,7 @@
 
 #include "lvgl/lvgl.h"
 #include "src/gui/nowplaying/cover.h"
-#include "src/gui/streaming/qobuzart.h"
+#include "src/gui/streaming/streamart.h"
 
 // Row cover art for the provider list pages. The loader has twelve slots and a
 // list can hold two hundred rows, so slots are a shared pool, not an assigned
@@ -21,13 +21,13 @@ typedef struct {
 	int lead; // rows before the first result (YouTube Music shortcuts)
 
 	lv_obj_t *thumbs[STREAMPAGE_ART_ROWS];
-	char cover_url[STREAMPAGE_ART_ROWS][QOBUZART_URL_MAX];
+	char cover_url[STREAMPAGE_ART_ROWS][STREAMART_URL_MAX];
 	cover_image_t images[STREAMPAGE_ART_ROWS];
 	bool has_image[STREAMPAGE_ART_ROWS];
 	bool art_failed[STREAMPAGE_ART_ROWS];
 
-	const char owner; // only its address matters, see qobuzart.h
-	int slot_owner[QOBUZART_SLOTS];
+	const char owner; // only its address matters, see streamart.h
+	int slot_owner[STREAMART_SLOTS];
 	lv_timer_t *timer;
 	lv_timer_t *drop_timer;
 } streampage_art_t;

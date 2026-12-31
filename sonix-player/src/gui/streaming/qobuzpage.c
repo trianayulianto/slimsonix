@@ -19,7 +19,7 @@
 #include "src/gui/shell/keyboard.h"
 #include "src/gui/nowplaying/player.h"
 #include "src/gui/shell/popover.h"
-#include "src/gui/streaming/qobuzart.h"
+#include "src/gui/streaming/streamart.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/shell/spinner.h"
 #include "src/gui/shell/switcher.h"
@@ -1636,7 +1636,7 @@ static void do_logout(void *user) {
 	// And the tracks downloaded for that account are of no use to anyone, nor
 	// the covers of its lists.
 	qobuzcache_clear();
-	qobuzart_clear();
+	streamart_clear();
 	rebuild_home();
 	toast_success("signed_out");
 }
@@ -1818,7 +1818,7 @@ static void home_loaded_cb(lv_event_t *e) {
 	// The card may have been inserted or removed since the page was built, and
 	// without a card there is nowhere to download to.
 	qobuzcache_set_root(storage_sd_root());
-	qobuzart_set_root(storage_sd_root());
+	streamart_set_root(storage_sd_root());
 
 	// The page is rebuilt on every open, not once at startup: everything it
 	// depends on -- the network, the sign-in, the app keys -- can change while
@@ -1879,7 +1879,7 @@ void qobuzpage_init(gui_config_t *cfg) {
 	streampage_queue_init(&queue, &QUEUE_OPS);
 	lv_timer_create(queue_watch_cb, 1000, NULL);
 	streampage_art_init(&art);
-	qobuzart_set_root(storage_sd_root());
+	streamart_set_root(storage_sd_root());
 
 	qobuzcache_set_root(storage_sd_root());
 	rebuild_home();
