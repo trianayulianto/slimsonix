@@ -18,7 +18,7 @@ Operasi: `/tca-scratchpad` (init, add, promote, list, sweep).
   device services. This is where almost all work happens.
 - `sonix-packer/` — packages the built binary and assets for the SD card.
 - `ap80/` — card layout, build notes and the SD-card zip script.
-- `tools/` — host harnesses (ABS, smoke tests) and the audio test helpers.
+- `tools/` — host harnesses (smoke tests) and the audio test helpers.
 - `lvgl/` is vendored; do not edit it.
 
 ## Build and test
@@ -32,24 +32,13 @@ make host          # SDL2 simulator; needs libsdl2-dev, freetype, opusfile, wavp
 make target        # MIPS build; needs the rockbox toolchain
 ```
 
-ABS harnesses run from the repo root:
-
-```sh
-bash tools/audiobookshelf-outbox-test.sh
-bash tools/audiobookshelf-profiles-test.sh
-bash tools/audiobookshelf-absdirs-test.sh
-bash tools/audiobookshelf-browse-test.sh
-bash tools/audiobookshelf-queue-test.sh
-```
-
 If the host dependencies are missing on a dev VM, run `make host` inside a
 container that has them; that is how the refactor batches were verified.
 
-The four audiobook GUI smoke scripts share `tools/lib/host-smoke.sh`. Before
-the first tap, use `host_smoke_wait_home` with that simulator launch's log: a
-visible SDL window does not mean Home can take input. The ABS existing-copy
-and offline-restart modes are separate scenarios; the latter must upload the
-pending checkpoint after restart without starting playback.
+The audiobook GUI smoke script (`tools/audiobook-host-smoke.sh`, run from the
+repo root) uses `tools/lib/host-smoke.sh`. Before the first tap, use
+`host_smoke_wait_home` with that simulator launch's log: a visible SDL window
+does not mean Home can take input.
 
 ## Coding standard
 
