@@ -19,9 +19,10 @@ The conventions the player already follows, plus the rules the
 
 - Target: **750 lines per hand-written C file**.
 - Exceptions are limited to generated or vendored code (`icons.c`,
-  `sqlite3*`, `dr_*`, `stb_*`, `lvgl/`, `gb/core/`) and the entries recorded in
-  `tmp/refactor-noble-ridge-22/plan.md` and
-  `tmp/refactor-crisp-wave-48/plan.md`.
+  `sqlite3*`, `dr_*`, `stb_*`, `lvgl/`), `ytmpage.c`, and files that were already
+  larger and have not been touched. The limit is a gate on changes, not a promise
+  to clean up the whole repository. (Recorded in the `refactor-noble-ridge-22` and
+  `refactor-crisp-wave-48` plans, which stayed with Sonix AP80.)
 - A file that grows past the target is split by responsibility, not by line
   number: store, fetch, DASH, sidecar, rows, search, queue watch, prefetch,
   login, settings.
@@ -32,8 +33,9 @@ The conventions the player already follows, plus the rules the
 
 ## Sharing code between providers
 
-When Qobuz, Tidal, YouTube Music or podcasts repeat the same body (the rule of
-three, not the rule of two):
+YouTube Music and radio are the only streaming sources left, and the shared
+modules below now have a single provider. They keep their ops tables. When several
+providers repeat the same body (the rule of three, not the rule of two):
 
 1. Put the shared mechanism in a module with a small `*_ops_t` (function
    pointers + a label) and a per-provider instance.
@@ -64,7 +66,7 @@ The landed provider boundaries:
 - A test uses a temporary directory or stubbed provider calls, never a real
   network or card.
 - For refactors, the gate is `make host` + `make test` + `sh tests/run.sh`,
-  plus the relevant `tools/audiobookshelf-*-test.sh` harnesses.
+  plus `tools/audiobook-host-smoke.sh` when audiobooks or playback are touched.
 
 ## Language and UI text
 

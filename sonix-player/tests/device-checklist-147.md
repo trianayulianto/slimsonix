@@ -5,7 +5,7 @@ the `sonix_player.log` lines around each gesture. Tick nothing that was not run.
 
 ## Buttons, Track mode (default)
 
-- [ ] Short next: next track / next episode; no seek.
+- [ ] Short next: next track; no seek.
 - [ ] Hold next: seeks forward; release produces one `seeking to` line.
 - [ ] Short previous: previous track (or restart under three seconds).
 - [ ] Hold previous: seeks back; one seek on release.

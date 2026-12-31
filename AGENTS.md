@@ -1,6 +1,7 @@
 # AGENTS.md
 
-Entry point for coding agents working on Sonix for the AP80 (HiBy AP80 2.0).
+Entry point for coding agents working on SlimSonix: Sonix for the Hidizs AP80
+Pro Max with a set of features removed. `README.md` lists what was taken out.
 
 <!-- tca-scratchpad:start -->
 ## Scratchpad
@@ -45,23 +46,23 @@ does not mean Home can take input.
 See `docs/coding-standard.md`. The short version:
 
 - Keep files under 750 lines unless the file is generated/vendored or listed as
-  an explicit exception in the refactor plan.
+  an explicit exception in `docs/coding-standard.md`.
 - When two or more provider pages repeat the same body, extract the common part
   behind an ops struct and keep the old public header as a thin facade.
 - Behavior is part of the contract: refactors must not change user-visible
   behavior, cache formats, download bytes, or translation keys.
 - Add or extend a host test when a pure module is extracted.
 
-## Refactor plan
+## Shared streaming modules
 
-The active plan and its evidence live in `tmp/refactor-crisp-wave-48/plan.md`.
-It completed the provider-page work the earlier plan left unfinished:
+They were extracted when there were several streaming providers. YouTube Music is
+the only provider page left; keep the module boundaries as they are:
 
 - `tools/lib/host-smoke.sh` is the shared polling/copy/display/window setup the
-  four Xvfb smoke scripts source. It never starts a process or installs a trap
-  on its own; each caller keeps its PID ownership and cleanup.
+  Xvfb smoke script sources. It never starts a process or installs a trap
+  on its own; the caller keeps its PID ownership and cleanup.
 - `src/gui/streaming/streampage_search.{c,h}` owns the search field, clear
-  button, keyboard and open/clear/focus sequence. The pages keep their job
+  button, keyboard and open/clear/focus sequence. The page keeps its job
   enums, kind mapping, query copy and pill geometry through a small ops table.
 - `src/gui/streaming/streampage_queue.{c,h}` owns the one-tick queue decision
   (protect the readable queue paths, request the first missing owned track in
@@ -74,6 +75,6 @@ It completed the provider-page work the earlier plan left unfinished:
 
 Host tests `tests/test_streampage_queue.c` and
 `tests/test_streampage_prefetch.c` drive the production decision code with fake
-playlist/cache/tick operations and run from `make test`. The three provider
-pages still exceed 750 lines and remain recorded exceptions; they must shrink
-when an extraction lands, which this batch did.
+playlist/cache/tick operations and run from `make test`. `ytmpage.c`
+still exceeds 750 lines and is a recorded exception; it must shrink when an
+extraction lands.

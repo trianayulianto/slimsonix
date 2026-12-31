@@ -157,20 +157,11 @@ Then put the files back in the rootfs, repack and flash.
 
 ### What the player does with it
 
-`src/system/gearboy/gbinput.c` is the only consumer. LVGL's evdev driver is a
-pointer device - one contact, one position - so while a game runs the panel
-changes owner: `panel_touch_enable(false)` parks LVGL's indev, the emulator
-opens the same node itself and reads the multitouch protocol, tracking up to
-five contacts. On exit everything goes back.
+Nothing, today. LVGL's evdev driver is a pointer device - one contact, one
+position. The only multitouch reader was the Game Boy emulator, which SlimSonix
+removed, so neither patch changes anything you can see in this player.
 
-With an unpatched driver the emulator says so in the log and falls back to one finger at a
-time:
-
-```
-gearboyplay: single-finger controls (multitouch not available)
-```
-
-Everything else in the player is single-touch by design and is unaffected
+The player is single-touch by design and is unaffected
 either way.
 
 ## Touchscreen multitouch, R1
@@ -308,21 +299,18 @@ open-source one.
 
 ### What the player does with it
 
-The same `gbinput.c`, unchanged: this driver speaks protocol A too. Per contact
-it sends `ABS_MT_TRACKING_ID`, `ABS_MT_PRESSURE`, `ABS_MT_TOUCH_MAJOR`,
-`ABS_MT_POSITION_X`, `ABS_MT_POSITION_Y`, then `SYN_MT_REPORT`; `BTN_TOUCH` and
-`SYN_REPORT` close the packet.
+Nothing here either, for the same reason. For whoever reads the contacts next:
+this driver speaks protocol A too. Per contact it sends `ABS_MT_TRACKING_ID`,
+`ABS_MT_PRESSURE`, `ABS_MT_TOUCH_MAJOR`, `ABS_MT_POSITION_X`,
+`ABS_MT_POSITION_Y`, then `SYN_MT_REPORT`; `BTN_TOUCH` and `SYN_REPORT` close the
+packet.
 
-Two differences worth writing down, neither of which needed code:
+Two differences from the R3 Pro II's driver:
 
-* there is no `ABS_MT_SLOT`, so the reader never switches to protocol B, and no
+* there is no `ABS_MT_SLOT`, so it is never protocol B, and no
   `ABS_X`/`ABS_Y` either;
 * `ABS_MT_TRACKING_ID` carries the real finger id and is **never** `-1`. A
-  finger lifting is said by a frame with fewer contacts and by `BTN_TOUCH 0`,
-  both of which the reader already treats as the last word.
-
-`GBINPUT_MAX_CONTACTS` stays 5 on both players. It is an array size, not a
-request, and a driver that reports two fills two slots.
+  finger lifting is said by a frame with fewer contacts and by `BTN_TOUCH 0`.
 
 ## Remember the folder browser
 

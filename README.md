@@ -1,18 +1,15 @@
-# Sonix Player, ported to the Hidizs AP80 Pro Max
+# SlimSonix: a slimmed-down Sonix for the Hidizs AP80 Pro Max
 
-https://github.com/user-attachments/assets/0696cef4-4f2b-4466-b268-2802ee65116c
-
-A port of [Sonix Player](https://github.com/Tartarus6/sonix-player), the modern
-open-source music player, to the **Hidizs AP80 Pro Max**. It is fitted to the
-player's 360x640 screen and adds Rockbox DSP effects, PEQdB targets for AutoEq,
-skins (Mosaic, Not a Thing, Glass and more), fonts and icon packs, YouTube Music,
-Navidrome, Audiobookshelf, a Game Boy emulator and a working USB DAC mode.
+A music player for the **Hidizs AP80 Pro Max**: your own files, audiobooks,
+YouTube Music and radio. SlimSonix is [Sonix AP80](https://github.com/Fos4ity/sonix-ap80),
+the port of [Sonix Player](https://github.com/Tartarus6/sonix-player) to this
+player, with the features its maintainer does not use taken out. What is left is
+meant to work exactly as it does there: every sound effect, skin, font and icon
+pack, Bluetooth, USB DAC mode, Wi-Fi transfer and SonixLink.
 
 Sonix runs from the SD card and the original HiBy OS stays on the player:
 when you switch it on, a small menu lets you pick Sonix or HiBy OS (or
 [Rockbox](https://www.rockbox.org), if you have it).
-
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/Fos4)
 
 **Only for the AP80 Pro Max.** Not for the AP80, AP80 Pro or AP80 Pro-X.
 
@@ -35,17 +32,39 @@ when you switch it on, a small menu lets you pick Sonix or HiBy OS (or
 |:---:|:---:|:---:|
 | ![Phosphor icons, Comfortaa font](ap80/screenshots/phosphor.png) | ![Appearance page with the Not a Thing theme and the Whole skin switch](ap80/screenshots/whole-skin.png) | ![Accent colour card with all 36 colours](ap80/screenshots/more-colours.png) |
 
-Screenshots come from the PC simulator at the AP80's resolution (360x640), version 2.0.7.
+Screenshots come from the PC simulator at the AP80's resolution (360x640).
+
+## What was taken out
+
+| Gone | Instead |
+|---|---|
+| Tidal, Qobuz, Navidrome / Subsonic | YouTube Music and radio stay |
+| Podcasts | none; the `Podcast` folder on the card is left alone and stays out of the music library |
+| Audiobookshelf | local audiobooks stay; books it downloaded to `Audiobooks/Audiobookshelf/` play as local books, without syncing |
+| Last.fm, ListenBrainz, Discover | listening statistics stay, on the player only |
+| AirPlay and DLNA | Bluetooth receiver, SonixLink and Wi-Fi transfer stay |
+| E-books, Game Boy, Flappy Bird | none |
+
+SlimSonix uses the same folders on the card as Sonix AP80 (`sonix/` and `.local/`),
+so settings, library, the YouTube Music sign-in and radio favourites carry over. It
+does not delete what the removed features left on the card, so you can go back to
+Sonix AP80. If you need one of these features, use Sonix AP80.
+
+**The price of a separate version:** fixes made in Sonix or Sonix AP80 do not arrive
+here by themselves. Each one is picked by hand, commit by commit, and the further the
+code drifts apart, the more often that will conflict.
 
 ## Install
 
 You need the player, its microSD card, a card reader and a computer. Download the
-files from the latest [release](https://github.com/Fos4ity/sonix-ap80/releases).
+card package from the latest [SlimSonix release](https://github.com/trianayulianto/slimsonix/releases).
+The boot menu file, if you need it, comes from the
+[Sonix AP80 releases](https://github.com/Fos4ity/sonix-ap80/releases); SlimSonix does not change it.
 
-**1. Put Sonix on the card.** Unzip `sonix-ap80-sdcard.zip` to the **root of the
+**1. Put Sonix on the card.** Unzip `slimsonix-sdcard.zip` to the **root of the
 SD card**. Then check: `sonix.sh` and the `sonix` folder must sit directly on the
 card (for example `E:\sonix.sh`). Windows' *Extract All* and macOS first put
-everything into a folder called `sonix-ap80-sdcard`; if that happened, move its
+everything into a folder called `slimsonix-sdcard`; if that happened, move its
 contents up to the card root. Your music and other files are not touched.
 
 **2. Start it.** Which way depends on what your player shows when you switch it on:
@@ -88,7 +107,7 @@ The `.rockbox` folder in the SD card package holds only a short note, not Rockbo
 so it does not add the ROCKBOX entry. You do **not** need Rockbox to use Sonix.
 
 Sonix keeps its things on the card, in the `sonix` folder: the program, its
-settings, sign-ins to streaming services and its log (`sonix_player.log`,
+settings, the YouTube Music sign-in and its log (`sonix_player.log`,
 overwritten at every start). It does
 not touch HiBy OS's settings. Only Wi-Fi networks are kept by the player's system
 itself, so HiBy OS and Sonix share them. Remove the card, or the `sonix` folder,
@@ -98,9 +117,9 @@ and the player works as before, with HiBy OS from the menu.
 follows the language you pick in Sonix (English: US). Signing in (likes, your
 playlists, and the account's play history) imports the session of a browser
 signed in to music.youtube.com, see
-[ap80/BUILD.md](ap80/BUILD.md#streaming-keys).
+[ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).
 
-**Updates** come straight from this repository's [Releases](https://github.com/Fos4ity/sonix-ap80/releases).
+**Updates** come straight from this repository's [Releases](https://github.com/trianayulianto/slimsonix/releases).
 About half a minute after Sonix starts and Wi-Fi is connected, it asks GitHub once
 whether a newer release is out and, if so, shows its notes with *Update* and *Later*.
 You can also look yourself in *Settings > System > Update Sonix*, and switch the
@@ -140,8 +159,9 @@ confirm it.
 
 ## What you get
 
-Everything Sonix already does is described in [FEATURES.md](FEATURES.md) and in the
-original [README](README.sonix.md). On top of that:
+Everything SlimSonix does is described in [FEATURES.md](FEATURES.md). The original
+[README](README.sonix.md) of Sonix Player is kept for its build notes; it describes the
+full player for the HiBy R1 and R3 Pro II. On top of upstream Sonix you get:
 
 - **Hidizs AP80 Pro Max support.** The 360x640 screen, and running from the SD card
   instead of from the firmware.
@@ -171,34 +191,39 @@ original [README](README.sonix.md). On top of that:
   account: Wi-Fi is all it needs. The catalogue follows the language you pick in
   Sonix (English: US). Signing in (likes, your playlists, and the account's play
   history) imports the session of a browser signed in to music.youtube.com, see
-  [ap80/BUILD.md](ap80/BUILD.md#streaming-keys).
-- **Small fixes for the narrow screen**: scrolling labels, Flappy Bird, the top bar.
+  [ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).
+- **Small fixes for the narrow screen**: scrolling labels, the top bar.
 - **USB DAC mode** that plays from a Windows computer, with the equaliser and
   PEQ applied if you want.
-- **Game Boy emulator** (Gearboy) that fills the 360-pixel screen.
 - **Energy Saver**, smooth page animations, synced lyrics on every Now Playing
-  screen, auto sleep timer, Last.fm and ListenBrainz scrobbling.
-- **Listening statistics**, star ratings, a full-screen Cover player and
-  **Discover** (new artists picked from what you play, played on YouTube Music).
+  screen, auto sleep timer.
+- **Listening statistics**, star ratings and a full-screen Cover player.
 - **Audiobooks** from any folder, with a chapter line and chapter buttons in
   every player.
 
 ## What changed in each version
 
-The newest version is at the bottom.
+### SlimSonix
+
+Versions start again at 1.0.0 and releases are tagged `slim-v`.
+
+**1.0.0**: Sonix AP80 2.1.2 plus the YouTube Music work done after it, without the
+features listed in [What was taken out](#what-was-taken-out). Updates come from this
+repository.
+
+### Before SlimSonix: Sonix AP80 1.6 to 2.1.2
+
+The history of the version SlimSonix was cut from, newest at the bottom. Entries about
+features that are no longer here were left out; the full list, with a video of the
+complete player, is in the [Sonix AP80 README](https://github.com/Fos4ity/sonix-ap80#readme).
 
 New in 1.6, taken from other Sonix forks (see Credits):
 
-- **ListenBrainz scrobbling** (from upstream Sonix). Last.fm stays available here
-  for anyone with their own keys (see 1.9 for the guide on the player).
 - **True crossfade** between tracks, up to 12 seconds. *Music > Crossfade and gapless.*
 - **Colour themes, any accent colour and wallpapers** from SonixOS HUE: ready-made
   palettes, hue and saturation sliders, a wallpaper from the card, and pages for how
   the player and the menus are drawn (layouts, cover double-tap, card style).
   *Appearance.* The skins, fonts and icon packs above are all still there.
-- **Audiobookshelf**: browse your server, download books to the card, progress
-  synced back. **Navidrome / Subsonic**: browse, stream, playlists and an offline
-  cache. Both under *Streaming*; both keep their sign-in on the card.
 - **Smaller things**: A-Z index in long lists, hold a button to seek, stop after the
   current track, hidden Wi-Fi networks, the browser remembers its folder, the date
   on the lock screen, a question before adding a track to a playlist twice, and a
@@ -217,20 +242,15 @@ New in 1.7:
   effects on and off, hold opens their page. *Settings > Control centre* is
   where buttons are added and removed, with a double tap on a row.
 - **Icon packs filled in.** Every pack now covers every icon it should (the
-  metronome in Not a Thing, the Navidrome tile everywhere), and *Monochrome menu
+  metronome in Not a Thing, for one), and *Monochrome menu
   icons* draws properly with every pack.
-- **Fixes**: the Streaming page scrolls, so its seventh tile (Navidrome) can be
-  reached, and the clock no longer shows twice after its position is changed.
+- **Fix**: the clock no longer shows twice after its position is changed.
 
 New in 1.8:
 
 - **Straight into Sonix.** *Settings > System > Boot straight into Sonix* skips
   the boot menu; hold any button other than Power at start to get the menu back.
   Needs the boot menu from this release.
-- **Qobuz and Tidal without a keys file.** Sonix reads the application keys from
-  the stock player on your own device each time it starts; nothing is shipped
-  and nothing is written to the card. Playback needs a subscription with the
-  service, as everywhere.
 - **Eighteen more AutoEQ targets** from PEQdB, picked from a list, and a
   **bit-perfect button** for the control centre.
 - **Faster start.** An icon pack is decoded once and kept on the card, and the
@@ -240,13 +260,6 @@ New in 1.8:
 
 New in 1.9:
 
-- **Last.fm, with a guide on the player.** A Last.fm tile on the *Streaming*
-  page. Without keys it opens a step-by-step guide made for the 360x640 screen:
-  a QR code to Last.fm's API page, what to fill in, and a screen to type the
-  API key and shared secret on the player. Last.fm starts at once and asks you
-  to sign in. The keys are your own and stay on your card. If you would rather
-  type them on a computer, copy `streaming-keys.ini.example` in
-  `sonix/resource/components` to `streaming-keys.ini` and fill it in.
 - **From upstream Sonix 1.3.3**: the length of every track in the library lists
   (shown after the next full scan), Norwegian and Ukrainian (with a Ukrainian
   keyboard), and a Hebrew font.
@@ -265,8 +278,6 @@ Also in 1.9, more from other Sonix forks (see Credits):
 
 - **Playlists from the card.** Use the `.m3u` files in the `Playlists` folder on
   the card as your playlists, read only. *Music > gear icon > Library.*
-- **Last.fm sign-in with a QR code.** No password typed on the player: scan the
-  code with your phone, allow access on Last.fm and press Done.
 - **Lyrics: text size and timing.** The *Aa* button on the lyrics page makes the
   words larger or smaller, and moves synced lyrics 0.1 or 0.5 s sooner or later
   for the track playing; the correction is remembered for that track.
@@ -309,8 +320,6 @@ New in 2.0:
   track without lyrics offers to download them.
 - **Energy Saver.** Turns Wi-Fi and Bluetooth off while nothing uses them; sound
   is unchanged. *Settings > Power*, or a button you can add to the control centre.
-- **Game Boy emulator (Gearboy)** fills the AP80's 360-pixel screen, finds games
-  and boot ROMs anywhere on the card, and plays zipped ROMs.
 - **SonixOS start screen**, a new start screen style with the Sonix logo, and the
   start screen no longer flickers.
 - **Shorter notes** under the settings in all 14 languages, and no settings that
@@ -321,8 +330,6 @@ New in 2.0:
 
 New in 2.0.1:
 
-- **Game Boy Color games** no longer have gaps in the sound.
-- **Game Boy grid filter** is thin and even on the 360-pixel screen.
 - **Cover grid for artists too.** *Settings > Music > Library > Cover grid*
   is now one choice: Off, Albums, Artists or Both, with the number of covers
   per line below it.
@@ -360,8 +367,7 @@ New in 2.0.5:
   was running (for example around USB DAC mode). It no longer happens, and a
   library that already has the doubles repairs itself the first time the
   update starts. Favourites, play counts and the queue are kept.
-- **Fix: audiobooks and podcasts** no longer crossfade like music, and the
-  "Local book: not linked" label no longer sits over the cover.
+- **Fix: audiobooks** no longer crossfade like music.
 - **Equaliser in USB DAC mode.** A switch on the USB DAC page applies the
   equaliser, PEQ and MSEB to what the computer plays, with buttons that open
   the equaliser and the PEQ. Not for DSD.
@@ -434,11 +440,6 @@ New in 2.1:
   and plays for the week, month, year and all time, a chart by day, a calendar
   of the year, and your top artists, albums and tracks. Everything is counted on
   the player; nothing is sent anywhere.
-- **Discover.** A *Discover* tile under *Streaming* suggests artists you do not
-  have yet, picked from what you listen to most, or artists like the one playing.
-  Tap one to play it on YouTube Music. No account is needed, only Wi-Fi. To find
-  similar artists, Sonix sends the names of your most played artists to Deezer's
-  public catalogue (see [Online services](#online-services-and-your-privacy)).
 - **Star ratings.** Rate a track from 1 to 5 stars from its menu (*Rate*). A new
   *Top rated* playlist lists tracks with 4 or 5 stars, *All tracks* can be
   sorted by rating, and stars can be shown in the lists (*Music > Library >
@@ -480,11 +481,11 @@ New in 2.1:
 - **Smaller things**: the power key wakes the screen as soon as it is pressed;
   an option to hide the back arrow in Now Playing; *Restore defaults* on the
   Appearance and Player style pages; only the two DAC filters the AP80's ES9219
-  really has; the Game Boy list is kept between visits; date and time wheels fit
+  really has; date and time wheels fit
   the screen; a Norwegian keyboard; an FPS counter in Developer options; lyrics
   search skips empty junk results.
 - **From upstream Sonix**: audio quality details, pull to check for new music,
-  Last.fm sign-in fixes, the Norwegian keyboard, more custom tags read from .m4a/.m4b files, and
+  the Norwegian keyboard, more custom tags read from .m4a/.m4b files, and
   from Sonix 1.3.4 the series part tag for books, better shuffle and shorter
   Ukrainian power-menu labels.
 
@@ -550,11 +551,11 @@ power on
          ├── ROCKBOX       Rockbox, from the SD card
          ├── TOOLS         Rockbox's tools screen
          ├── HIBY PLAYER   the original firmware
-         └── SONIX         runs sonix.sh from the SD card  ← added by this fork
+         └── SONIX         runs sonix.sh from the SD card  ← added by the AP80 port
 ```
 
 This repository holds **source code, patches and scripts only**, no firmware.
-The ready-made files are on the [Releases](https://github.com/Fos4ity/sonix-ap80/releases)
+The ready-made card package is on the [Releases](https://github.com/trianayulianto/slimsonix/releases)
 page; you can also build everything yourself.
 
 ## Build it yourself
@@ -569,8 +570,8 @@ this you already have a boot menu with ROCKBOX, TOOLS and HIBY PLAYER.
 **1. Build Sonix.**
 
 ```
-git clone -b ap80 https://github.com/Fos4ity/sonix-ap80.git
-cd sonix-ap80/sonix-player
+git clone https://github.com/trianayulianto/slimsonix.git
+cd slimsonix/sonix-player
 make -j8 target
 ```
 
@@ -582,7 +583,7 @@ cd ..
 ```
 
 Copy the *contents* of `ap80/out/` to the root of the SD card. You get `sonix.sh`
-and a `sonix` folder there.
+and a `sonix` folder there. The same files, zipped, are in `ap80/slimsonix-sdcard.zip`.
 
 **3. Try it, without flashing anything.** In the boot menu choose
 **TOOLS > Run script > sonix.sh**. Sonix starts. If this is enough for you, stop here.
@@ -606,18 +607,19 @@ Everything here is provided **as is, with no warranty**, as the GPL says.
 
 | Where | What |
 |---|---|
-| `sonix-player/` | Sonix Player source with the AP80 changes (one commit per feature on the `ap80` branch) |
+| `sonix-player/` | Sonix Player source with the AP80 changes, minus the removed features |
 | `ap80/bootloader/` | Patch for the Rockbox boot menu, and a script to try a build without flashing |
 | `ap80/make_upt.sh` | Puts the boot menu into a firmware file you supply |
 | `ap80/make_sdcard.sh` | Collects everything that goes on the SD card |
 | `ap80/sdcard/` | `sonix.sh` and the extra resources: fonts, icon packs, skins |
 | `ap80/tools/` | Scripts that generated the Not a Thing icon tiles and the Doto font variant |
-| `docs/`, `tools/`, `screenshots/`, `scripts/` | Notes, host tests and pictures that came with the merged Sonix forks (Audiobookshelf, auto sleep timer) and upstream's language check |
+| `docs/`, `tools/`, `screenshots/`, `scripts/` | Notes, host tests and pictures, some of which came with the merged Sonix forks, and upstream's language check |
 | `ap80/BUILD.md` | Build details |
 
-Want the changes against upstream Sonix? This branch is based on upstream Sonix 1.3.3
-(commit `c54f8e4`): `git diff c54f8e4 ap80 -- sonix-player` gives you all of them as
-one patch, and `git log --no-merges c54f8e4..ap80` lists the commits one by one.
+Want to see what was removed? SlimSonix starts at commit `25ec9e4`, the last one it
+shares with Sonix AP80: `git log 25ec9e4..main` lists what happened since. The port
+itself is based on upstream Sonix 1.3.3 (commit `c54f8e4`):
+`git diff c54f8e4 main -- sonix-player` gives every change against upstream.
 
 ## Online services and your privacy
 
@@ -626,12 +628,11 @@ over Wi-Fi:
 
 | Feature | Service | What is sent |
 |---|---|---|
-| Discover | [Deezer](https://www.deezer.com) public API (`api.deezer.com`), no account | the names of up to 8 of your most played artists, or the artist playing, to find similar artists; artist pictures are loaded from Deezer; only when you open Discover |
 | Find tags online | [MusicBrainz](https://musicbrainz.org) | the album and artist name you look up |
 | Download lyrics | [LRCLIB](https://lrclib.net), [NetEase Cloud Music](https://music.163.com) and YouTube Music | the title and artist of the track |
 | Album covers in Find tags online | [Cover Art Archive](https://coverartarchive.org) | the MusicBrainz ID of the album you look up |
-| YouTube Music, Tidal, Qobuz, Navidrome, Audiobookshelf, podcasts | the service you use | your searches and what you play there |
-| Scrobbling | Last.fm or ListenBrainz, only if you sign in | what you listen to |
+| YouTube Music | YouTube Music | your searches and what you play there; with your account if you sign in |
+| Radio | [radio-browser.info](https://www.radio-browser.info) and the station | your station searches; the station sees that you listen |
 | Updates | GitHub | a check for a new release of this repository |
 | Automatic time zone | ip-api.com / geojs.io | only the request (like any web request, it shows your IP address) |
 
@@ -639,10 +640,13 @@ Listening statistics, ratings and your library stay on the card.
 
 ## Credits: what we borrowed and from whom
 
-This fork stands on other people's work. Thank you.
+SlimSonix stands on other people's work. Thank you. "This port" below means Sonix AP80.
+Some rows are for features SlimSonix no longer has (Navidrome / Subsonic,
+Audiobookshelf, Last.fm, Discover); they stay as part of its history.
 
 | What | From | Author(s) | Licence |
 |---|---|---|---|
+| The AP80 Pro Max port that SlimSonix is cut from | [Sonix AP80](https://github.com/Fos4ity/sonix-ap80) | Fos4ity | GPL v3 |
 | The player itself | [Sonix Player](https://github.com/Tartarus6/sonix-player) | Tartarus6, started by Jepl4r / M4ttia | GPL v3 |
 | Boot menu | Rockbox, [`bootloader/hibyos_linux.c`](https://github.com/Rockbox/rockbox/blob/master/bootloader/hibyos_linux.c) | Amaury Pouly, Marcin Bukat, Roman Stolyarov, Solomon Peachy | GPL v2 or later |
 | AP80 Pro Max port of Rockbox | [Rockbox HidizsPort](https://www.rockbox.org/wiki/HidizsPort) | the Rockbox team | GPL v2 or later |
@@ -700,8 +704,8 @@ All product names belong to their owners.
 
 ## Support
 
-If this port is useful to you, you can
-[buy me a coffee](https://buymeacoffee.com/Fos4). It is entirely optional.
+The AP80 Pro Max port is the work of Fos4ity. If it is useful to you, you can
+[buy them a coffee](https://buymeacoffee.com/Fos4). It is entirely optional.
 
 The player itself is the work of the Sonix authors. If you like Sonix, please
 support them too: [Ko-fi of the original author](https://ko-fi.com/m4ttia59438),

@@ -1,4 +1,4 @@
-# Building Sonix for the Hidizs AP80 Pro Max
+# Building SlimSonix for the Hidizs AP80 Pro Max
 
 Everything here is built from source. You supply the firmware file yourself.
 If you only want to install, use the ready-made files on the
@@ -44,8 +44,7 @@ sonix/
 ├── sonix_log.txt                what sonix.sh saw (overwritten at every start)
 ├── boot_direct.txt              only while "Boot straight into Sonix" is on
 └── resource/
-    ├── components/              system-info.json says "Hidizs AP80 Pro Max";
-    │                            streaming-keys.ini.example, an empty keys template
+    ├── components/              system-info.json says "Hidizs AP80 Pro Max"
     ├── fonts/  fonts/custom/    Sonix's fonts, and the extra ones
     ├── icons/                   icon packs
     ├── themes/                  skins (*.theme)
@@ -54,8 +53,8 @@ sonix/
 ```
 
 On the AP80 Pro Max Sonix runs beside HiBy OS, which it recognises by
-`/usr/bin/hiby_player` still being installed. In that case it keeps its settings,
-the reader's file and the streaming sessions in `sonix/` on the card instead of
+`/usr/bin/hiby_player` still being installed. In that case it keeps its settings
+and the YouTube Music session in `sonix/` on the card instead of
 `/usr/data`, does not clear HiBy OS's data on its first start, and its factory
 reset removes only its own files. Settings an earlier build left in `/usr/data`
 are copied to the card once; the originals are not changed.
@@ -81,14 +80,9 @@ The files of the Not a Thing skins are still called `Nothing.theme` and
 `Nothing-Light.theme` (with `name = Nothing`), so settings saved by older
 versions keep working; Sonix shows them as Not a Thing.
 
-### Streaming keys
+### YouTube Music account
 
-No API keys are in this repository. On the AP80 Pro Max, Qobuz and Tidal need no
-keys file since 1.8: Sonix reads the application keys from the stock HiBy player
-on the same device (`/usr/bin/hiby_player`) each time it starts, keeps them in
-memory only and never writes them anywhere (`src/system/streaming/hibykeys.h`,
-`hibytidal.h`). A keys file still wins over that. Podcast Index and Last.fm need
-your own keys; see "Streaming keys" in the original [README](../README.sonix.md).
+No API keys are in this repository and none are needed.
 YouTube Music searches and plays without any key. Signing in to your account
 (likes, playlists, play history) uses the browser session rather than an API
 key: on a computer, sign in to music.youtube.com, export the session with
@@ -97,12 +91,6 @@ key: on a computer, sign in to music.youtube.com, export the session with
 root folder with Wi-Fi Transfer. Then open *Streaming > YouTube Music > Sign in*
 and tap *Check*: Sonix imports the session, keeps its own copy and deletes the
 uploaded file. Do this from a network you trust -- the cookie is the account.
-
-Last.fm keys can also be typed in on the player (Streaming > Last.fm > Enter
-the keys); they are kept in `sonix/device_config.ini` under `[lastfm]`, and a
-keys file wins over them. The Last.fm tiles are drawn by
-`ap80/tools/lastfm_tile.py` (built-in) and `ap80/tools/lastfm_pack_tiles.py`
-(icon packs).
 
 ### Releases and the updater
 
@@ -135,9 +123,9 @@ The boot menu is Rockbox's hosted bootloader. Build it with our patch:
 git clone https://github.com/Rockbox/rockbox.git
 cd rockbox
 git checkout c6593ee2540b585d04602854b0c632de759da459
-git apply ../sonix-ap80/ap80/bootloader/rockbox-bootloader-ap80-sonix.patch
+git apply ../slimsonix/ap80/bootloader/rockbox-bootloader-ap80-sonix.patch
 mkdir build-bl && cd build-bl
-PATH=../../sonix-ap80/sonix-player/rockbox-toolchain/bin:$PATH \
+PATH=../../slimsonix/sonix-player/rockbox-toolchain/bin:$PATH \
     ../tools/configure --target=hidizsap80max --type=b
 make -j4               # -> bootloader.ap80max
 ```

@@ -1,8 +1,8 @@
 # Features
 
-This is everything Sonix Player can do today. The list comes from the original Sonix Player, made for the HiBy **R1** and **R3 Pro II**. This port runs it on the **Hidizs AP80 Pro Max**, and everything here works on the AP80 Pro Max too, unless it says otherwise. The section [On the Hidizs AP80 Pro Max](#on-the-hidizs-ap80-pro-max) below lists the differences in one place.
+This is everything SlimSonix can do today. The list comes from the original Sonix Player, made for the HiBy **R1** and **R3 Pro II**, and from its port to the **Hidizs AP80 Pro Max**, which SlimSonix is cut from. Everything here works on the AP80 Pro Max, unless it says otherwise. What was removed is listed in the [README](README.md#what-was-taken-out). The section [On the Hidizs AP80 Pro Max](#on-the-hidizs-ap80-pro-max) below lists the differences in one place.
 
-> If something is not on this page, Sonix Player does not do it yet. It is not a bug: open a **Feature request**.
+> If something is not on this page, SlimSonix does not do it. It is not a bug.
 
 ## On the Hidizs AP80 Pro Max
 
@@ -10,12 +10,9 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Double tap to wake** is not available: the setting is hidden.
 - **Screensaver pictures** can be up to 360x640, the size of the screen.
 - **Updates**: *Settings > System > Update Sonix* updates Sonix itself from this repository's releases. It never touches HiBy OS or the boot menu.
-- **Last.fm** is available here: you add your own Last.fm API key on the player (there is a guide for it), see the [README](README.md).
-- **Tidal and Qobuz** read the app keys from the original HiBy player on your own device; a subscription is still needed.
 - **Not yet confirmed on the AP80 Pro Max**: Bluetooth receiver mode, the SD card showing up on a computer over USB while Sonix runs, and the battery screen when the player is switched off. They are in the program, but have not been checked on this player yet. Reports are welcome.
-- **Only in this port**: YouTube Music, Navidrome / Subsonic, Audiobookshelf, Rockbox DSP effects, PEQdB targets for AutoEq, skins, fonts, icon packs and more. See the [README](README.md).
-- **Also only in this port** (since 2.1.2): SD card check, level meter, cover search, more lyrics sources and the power-off timer, described below.
-- **Also only in this port** (since 2.1): listening statistics, Discover, star ratings with a Top rated playlist, the Cover player layout, and audiobooks from any album folder. They are described in the sections below.
+- **Not in the original Sonix Player**: YouTube Music, Rockbox DSP effects, PEQdB targets for AutoEq, skins, fonts, icon packs and more. See the [README](README.md).
+- **Also not in the original**, marked *(this port)* below: SD card check, level meter, cover search, more lyrics sources, the power-off timer, listening statistics, star ratings with a Top rated playlist, the Cover player layout, and audiobooks from any album folder.
 
 ---
 
@@ -43,7 +40,7 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Sorting works with every alphabet**, ignores upper and lower case and accents, and skips words like "The" at the start (you can turn that off).
 - **Albums with the same name stay apart** when they belong to different artists or folders.
 - **Multi-disc albums are one album** - names like "Album (CD1)" and "Album (CD2)", or CD01 / CD02 folders, are shown as one album with a heading for each disc.
-- **Find tags online** - look up an album on MusicBrainz from its page or a track's menu and fix wrong or missing titles. The fixes are kept in Sonix's library (`sonix/tag_fixes.txt`); your music files are never changed, and *Original tags* undoes them. *(this port, since 2.1.2)* The same search shows the album cover from the Cover Art Archive; *Apply* takes tags and cover, *Cover only* just the cover. The cover is saved as `cover.jpg` in the album folder (an old `cover.jpg` is kept as `cover.old.jpg`).
+- **Find tags online** - look up an album on MusicBrainz from its page or a track's menu and fix wrong or missing titles. The fixes are kept in Sonix's library (`sonix/tag_fixes.txt`); your music files are never changed, and *Original tags* undoes them. *(this port)* The same search shows the album cover from the Cover Art Archive; *Apply* takes tags and cover, *Cover only* just the cover. The cover is saved as `cover.jpg` in the album folder (an old `cover.jpg` is kept as `cover.old.jpg`).
 - **Filter field** in the album and artist lists: type a few letters to keep only the matching rows.
 - **Natural sort** - "Track 2" comes before "Track 10".
 - **Split artists and genres** - a track with "A & B" or "A feat. B" shows up under both names. You choose the symbols that split them, and you can add names that must never be split.
@@ -76,7 +73,7 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Fade** - the sequential version of the effect, from 1 to 10 seconds: the end of a track ramps down to silence and the start of the next ramps up. Crossfade takes precedence at a boundary it handles, so the two never ramp the same track end twice. With crossfade off, Fade works as before, with or without gapless.
 - **ReplayGain** - off, by track or by album, read from the tags.
 - **Remember track** - the queue and the position are still there after a restart. You can also open Now Playing straight away at startup.
-- **Sleep timer** - set a time and the playback pauses by itself when it runs out. There is one for music, one for audiobooks and one for podcasts.
+- **Sleep timer** - set a time and the playback pauses by itself when it runs out. There is one for music and one for audiobooks.
 - **Auto sleep timer** - switch it on in Settings and pick a start and end time; music and audiobooks arm themselves every night in that window with a 30-minute stretch when no manual sleep duration is set (otherwise that configured duration is used), and a button press starts the countdown again. No manual sleep duration needs to be set, and a manual timer already counting is left alone.
 
 ## Now Playing
@@ -87,7 +84,7 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Cover colour** - the buttons and the bar take the main colour of the cover.
 - **Cover Flow** - swipe up from the bottom edge of the Music page to flip through your albums.
 - **Queue**, **Details** (format, bitrate, size, ReplayGain and more) and **Show album** from the menu.
-- **Chapters** and **speed** when an audiobook or a podcast is playing.
+- **Chapters** and **speed** when an audiobook is playing.
 - *(this port)* **Level meter** - bars, two dials or a 10-band spectrum under the cover. *Settings > Music > Player style > Level meter.*
 
 ## Lyrics
@@ -107,6 +104,8 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Soundfield** - make the stereo image narrower (down to mono) or wider.
 - **Crossfeed** - mixes a bit of each channel into the other, like speakers do.
 - **Channel balance** and **Mono audio**.
+- **Sound character** *(this port)* - a tube simulator: *Tube* is warm and full like a valve amplifier, *Bright* is lively with clear vocals. Harmonics, warmth and the valve can be set, with hiss and hum for atmosphere if you want them.
+- **Rockbox DSP** *(this port)* - perceptual bass enhancement, bass and treble, auditory fatigue reduction and Haas surround.
 - The EQ, PEQ and MSEB also work on radio, streaming and the USB DAC (not on DSD).
 - **DAC settings** - 4 digital filters, DRE, NOS, high gain, and gain compensation for DSD.
 - **DSD** - played natively, or converted to PCM when the output cannot take it (for example over Bluetooth).
@@ -125,35 +124,15 @@ This is everything Sonix Player can do today. The list comes from the original S
 
 > Streaming needs Wi-Fi.
 
-- **Tidal** - sign in with the code on screen or the QR code. Low, High, CD and Hi-Res quality. Search, albums, artists, playlists, favourites, new releases, most streamed and recommended. You can add and remove favourites and manage your playlists from the player.
-- **Qobuz** - sign in with your account. MP3 320, FLAC 16/44.1, 24/96 and 24/192. Search, albums, artists, playlists, favourites and new releases. You can add and remove favourites and manage your playlists from the player.
+- **YouTube Music** *(this port)* - search, albums, artists, playlists, new releases and *Start mix*, with no account needed. A track starts while the rest is still downloading. Opus 160 or AAC 128. Signing in with a browser session adds your likes, your playlists and the account's play history, see [ap80/BUILD.md](ap80/BUILD.md#youtube-music-account).
 - **Radio** - thousands of stations by country, language or genre, plus search, favourites and recently played. MP3, AAC and FLAC stations.
   > **My stations** - write your own list in a `radio.txt` file in the root of the card, one station per line: `name, address`.
-- **ListenBrainz** - scrobbles what you listen to to ListenBrainz with a user token. Without Wi-Fi the plays are kept and sent the next time the player connects.
-
-- **Last.fm** - scrobbles to Last.fm with your own API key, typed on the player (a guide with a QR code shows how to get one) or put in `streaming-keys.ini` on the card.
-  > The original Sonix Player for the R1 and R3 Pro II ships with Last.fm switched off; this port has it on.
-- **Discover** *(this port)* - artists you do not have yet, picked from the artists you play most, or artists like the one playing. Tap one to play it on YouTube Music. No account needed.
-  > To find similar artists, Discover sends the names of up to 8 of your most played artists (or the artist playing) to Deezer's public catalogue, `api.deezer.com`. The artist pictures come from Deezer's servers too. Nothing else is sent, and only when you open Discover.
-
-## Podcasts
-
-- **Search** and **Trending** from the Podcast Index catalogue, or add a podcast by its feed address.
-- **Follow** up to 100 podcasts.
-- **Download** episodes to the card, one at a time or many together, and listen to them without Wi-Fi.
-- **Podcasts on the card** - your own podcasts are played too.
-  > One folder per podcast inside the `Podcast` folder. Title, date and cover are read from the tags.
-- **Continue listening** - every episode remembers where you stopped.
-- **Heard and to hear** - filter the episodes and mark them as heard or not. An episode counts as heard when you stop in its last 30 seconds, 1 minute or 2 minutes (you choose).
-- **Play next**, delete downloaded episodes, newest or oldest first.
-- **Speed** and **stop at the end of the episode**.
-- **Skip buttons** - choose how far back and forward they jump: 10, 30 or 60 seconds.
-- **OPML** - import the podcasts you follow in another app, and export yours.
-  > Put the `.opml` file in the root of the card or in the `Podcast` folder.
 
 ## Audiobooks
 
 > Audiobooks go in the `Audiobooks` folder, in any subfolder. `Audiobooks/Author/Series/...` is used for the author and the series when the tags don't say.
+>
+> Books that Audiobookshelf downloaded with the full Sonix (`Audiobooks/Audiobookshelf/`) are shown and played as local books.
 >
 > *(this port)* The folder is created if it is missing. An album folder anywhere else on the card can be listed as a book too: select albums and tap the book button, or choose *Album as audiobook* in a track's menu. Such albums then show only under Audiobooks (*Hide books from Music*).
 
@@ -168,24 +147,10 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Bookmarks** (up to 64 per book) and the **summary** from the tags.
 - The progress bar shows the whole book or just the current chapter.
 
-## E-books
-
-> `.epub` files go in the `Ebook` folder.
-
-- EPUB 2 and 3, with covers, pictures, headings, lists, quotes and the table of contents.
-- Japanese books that are written vertically are shown vertically.
-- Text size, line spacing, word spacing and margins.
-- Three reading themes (Paper, Sepia, Night) and three page-turn animations.
-- **Bookmarks** - double tap the top of a page. Up to 64 per book.
-- **Reading bar** at the bottom with chapter, page, progress, battery and clock, each one optional.
-
 ## More
 
 - **File manager** - browse the card, with an A-Z index and scrollbar in long lists, create folders, rename, move, copy and delete. Pictures and text files open right there.
 - **Metronome** - 30 to 250 BPM, up to 7 beats per bar, and tap tempo.
-- **Game Boy** (Gearboy) - plays Game Boy and Game Boy Color games, with their real names, save states, five palettes, shaders and color correction.
-  > ROMs (`.gb`, `.gbc` or zipped `.zip`) can sit in any folder on the card: the whole card is searched. The boot ROMs (optional), `dmg_boot.bin` and `cgb_boot.bin`, are found anywhere too.
-- **Flappy Bird**, with sounds.
 
 ## Wireless
 
@@ -193,15 +158,13 @@ This is everything Sonix Player can do today. The list comes from the original S
 - **Bluetooth headphones and speakers** - pair, connect and forget. *(this port)* A paired car system is reconnected by itself, a stalled Bluetooth stream is restarted, and quick track changes no longer skip or cut the start of a song. The best codec your device supports is chosen by itself, and you can see the list. The volume can be synced with the headphones, and you can rename your paired devices.
 - **AirPods** - battery for each earbud and the case, and noise control (off, noise cancellation, transparency, adaptive). You choose which modes the stem switches between.
 - **Bluetooth receiver** - a phone or a computer connects to the player and plays through it, like a speaker. The codec and the quality of what comes in are shown.
-- **AirPlay** - play from an iPhone, iPad or Mac on the player.
-- **DLNA** - send music to the player from an app on your phone (needs a microSD card).
 - **Wi-Fi transfer** - open `sonix-transfer.local` (or the address on screen) in a browser on the same Wi-Fi to upload files and folders, download, rename, move and delete, and see hidden files. Music stops while it is on.
 - **SonixLink** - control the player from the SonixLink app on your phone, over Wi-Fi or Bluetooth: browse the library, the queue and the favourites, with covers.
 - **USB storage** - with the player on, connect it to a computer or a phone with the cable and the microSD shows up as a drive. With Detect changes on, the library picks up the new music when you unplug it. *(this port)* On the AP80 Pro Max the player asks first, each time you plug in, because Sonix runs from the card.
 
 ## Control centre and status bar
 
-- Pull down from the status bar (or tap it) to open the **Control centre**: what is playing, brightness, and buttons for Wi-Fi, Bluetooth, AirPlay, DLNA, SonixLink, Wi-Fi transfer, EQ, PEQ, MSEB, Fade, Gapless, Gain, Line out and the three sleep timers.
+- Pull down from the status bar (or tap it) to open the **Control centre**: what is playing, brightness, and buttons for Wi-Fi, Bluetooth, SonixLink, Wi-Fi transfer, EQ, PEQ, MSEB, Fade, Gapless, Gain, Line out, the two sleep timers and more.
 - Tap the title or the artist of what is playing to open **Now Playing**.
 - Choose which buttons are shown and in what order.
 - The status bar shows the clock and the battery, and can stay on in Now Playing too.
@@ -210,7 +173,7 @@ This is everything Sonix Player can do today. The list comes from the original S
 
 - **Remap buttons** - give each media and volume button another action.
 - **Double click** - two quick presses of a button do the action you choose.
-- **Skip buttons** - choose **Track change** (a short press changes track, holding seeks) or **Seek** (a short press seeks, holding repeats; on the R1, holding play rewinds). **Seek step** sets the music jump to 10, 30 or 60 seconds; books and podcasts use their own skip sizes.
+- **Skip buttons** - choose **Track change** (a short press changes track, holding seeks) or **Seek** (a short press seeks, holding repeats; on the R1, holding play rewinds). **Seek step** sets the music jump to 10, 30 or 60 seconds; books use their own skip sizes.
 - **In-line remote** - on wired headphones: one click play/pause, two clicks next chapter or track, three clicks previous, hold rewind, click then hold fast-forward. USB-C headphones with buttons work too.
 - **Lock the buttons** with the screen off: volume down + power. The power button and the remote always work.
 - **Keyboard** - twelve layouts (English, Italian, German, Spanish, French, Dutch, Polish, Brazilian Portuguese, Czech, Norwegian, Russian, Japanese), as a full keyboard or as a phone keypad (T9). Japanese types romaji as hiragana or katakana, has a ten-key kana pad (tap a key again, or flick it, for the next kana of its row) and offers kanji candidates for the hiragana before the caret.
