@@ -191,12 +191,12 @@ screenshot bookmarks-empty
 click 43 88         # back to Audiobooks
 click 355 250       # Audiobooks -> Series
 screenshot series-list
-click 240 180       # first series -> its books
+click 240 230       # first series -> its books (the search field sits above it)
 screenshot series-books
 click 43 88         # series books -> series list
 click 43 88         # series list -> Audiobooks
 click 125 250       # Audiobooks -> Library
-click 240 180       # Book One
+click 240 230       # Book One
 wait_for "multipart playback" 100 grep -q "01 - Part One.mp3" "$WORK/first-run.log"
 screenshot player
 sleep 2
@@ -238,7 +238,7 @@ stop_player
 start_player resume-run
 click 355 420       # Home -> Audiobooks
 click 355 465       # Audiobooks -> Continue
-click 240 180       # Book One
+click 240 230       # Book One
 
 wait_for "direct resume after restart" 100 grep -Eq \
 	"play requested '.*01 - Part One\\.mp3' from [1-9][0-9]*(\\.[0-9]+)? s" "$WORK/resume-run.log"
