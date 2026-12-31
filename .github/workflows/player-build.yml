@@ -35,10 +35,11 @@ jobs:
 
       # libsdl2-dev and libfreetype-dev are not linked by the tests; they keep
       # the Makefile's own sdl2-config and pkg-config lookups quiet.
+      # libopusfile-dev is linked by test_direct_opus.
       - name: Install the host build packages
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential libsdl2-dev libfreetype-dev
+          sudo apt-get install -y build-essential libsdl2-dev libfreetype-dev libopusfile-dev
 
       - name: Unit tests
         working-directory: sonix-player
