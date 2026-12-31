@@ -37,7 +37,6 @@
 #include "src/system/audio/readahead.h"
 #include "src/system/playback/audiobook.h"
 #include "src/system/playback/device_state.h"
-#include "src/system/remote/airplay.h"
 #include "src/system/remote/dlna.h"
 #include "src/system/bluetooth/btreceiver.h"
 #include "src/system/core/config.h"
@@ -1771,10 +1770,7 @@ static void paint_alt_tint(void) {
 //
 // Everything that is not a file on the card is somebody else's audio passing
 // through: the radio has no length, Qobuz, Tidal, a podcast and a phone pushing
-// over DLNA all play out of a cache folder that is emptied behind them, and
-// AirPlay does not go through the decoder at all -- during an AirPlay session
-// `current_file` still names whatever local track was loaded last, so it has to
-// be asked separately rather than inferred from the path.
+// over DLNA all play out of a cache folder that is emptied behind them.
 //
 // An audiobook is the one exception that IS a file on the card. It is left out
 // anyway: the page is already dressed as a book -- chapters instead of a queue,
@@ -1784,11 +1780,6 @@ static void paint_alt_tint(void) {
 // that out.
 static bool playing_local_file(const device_state_t *state) {
 	if (state->live || !state->current_file[0] || audiobook_is_playing()) {
-		return false;
-	}
-	airplay_state_t air;
-	airplay_get_state(&air);
-	if (air.playing) {
 		return false;
 	}
 	const char *f = state->current_file;
@@ -5341,10 +5332,8 @@ static void update_progress(void) {
 	}
 
 	// Asked on every poll and not only at a track change, for the routes that
-	// are not one: a phone claiming the output over AirPlay does not change the
-	// track -- it takes the DAC away under the one that is loaded -- and the
-	// answer here has to follow it. Two string compares and a struct copy,
-	// twice a second.
+	// are not one, such as a phone claiming the output over DLNA: the answer
+	// here has to follow it. A few string compares, twice a second.
 	update_layout(&state);
 	// Likewise the transport: radio.txt can be reloaded under a station, which
 	// decides whether previous and next are there for it.

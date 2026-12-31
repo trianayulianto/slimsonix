@@ -49,7 +49,6 @@ void quickpanel_drag_end(void);
 typedef enum {
 	QP_BTN_WIFI = 0,
 	QP_BTN_BLUETOOTH,
-	QP_BTN_AIRPLAY,
 	QP_BTN_MSEB,
 	QP_BTN_EQ,
 	QP_BTN_FADE,

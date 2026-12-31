@@ -18,7 +18,7 @@
 //   * the transport  -- one thread that pulls the stream into a buffer of a
 //                       few seconds and one that decodes out of it and hands
 //                       the frames to audio_external_*(), the same door
-//                       AirPlay uses. audio.c's own decoder is not involved:
+//                       the Bluetooth receiver uses. audio.c's own decoder is not involved:
 //                       a live stream has no length, no seeking and no end,
 //                       and pretending otherwise would mean lying to every
 //                       part of the player that asks a track a question.

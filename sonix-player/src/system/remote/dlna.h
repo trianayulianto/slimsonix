@@ -7,7 +7,7 @@
 // one would expect.
 //
 // The player does not speak UPnP. /usr/bin/dmrd does: a gmediarender rebuilt by
-// HiBy that sits on the rootfs next to shairport, announces itself on the
+// HiBy that sits on the rootfs, announces itself on the
 // network as a renderer and receives the phone's commands. The player is only
 // that process's audio output, and the two talk over two UNIX sockets, one per
 // direction:
@@ -38,7 +38,7 @@
 // runs `ifconfig lo up` and `dmrd -f "<name>" &`, then watches
 // /data/dlna_result.txt until "dlna_success_init" appears. The name is the one
 // the device gives for itself, from /usr/resource/bt_name -- the same one
-// Bluetooth and AirPlay use.
+// Bluetooth uses.
 //
 // Two consequences worth stating. The /data/dmr_streamer socket must already be
 // listening when dmrd starts, because dmrd is the one connecting. And the
@@ -46,7 +46,7 @@
 // any other, so local playback stops -- not from a device conflict, but because
 // one output cannot carry two things.
 //
-// As with AirPlay, the switch is the switch and the page is only where it
+// The switch is the switch and the page is only where it
 // lives: once on it stays on after leaving the page, the only sensible reading
 // of a receiver, whose job is to be found by someone else.
 

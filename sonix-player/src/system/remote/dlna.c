@@ -33,9 +33,8 @@
 // Where sys_server listens; it is what starts dmrd. See dlna_available().
 #define SYSSERVER_SOCKET_PATH "/var/run/sys_server"
 
-// The same file Bluetooth and AirPlay take their name from: one line,
-// "HiBy R3PROII". sys_server passes it to dmrd quoted, so unlike AirPlay the
-// spaces must be left as they are.
+// The same file Bluetooth takes its name from: one line, "HiBy R3PROII".
+// sys_server passes it to dmrd quoted, so the spaces are left as they are.
 #define NAME_PATH RESOURCE_DIR "/bt_name"
 #define NAME_FALLBACK "HiBy Music"
 
@@ -122,11 +121,10 @@ unsigned dlna_serial(void) {
 	return s;
 }
 
-// Two access() calls, like airplay_available(), rather than
-// sysserver_available(): the page asks on every tick, and that would open a
-// connection to the daemon each time -- an unbounded connect() on the UI
-// thread. The socket existing is enough: sys_server starts dmrd, and without
-// sys_server the socket is not there.
+// Two access() calls rather than sysserver_available(): the page asks on every
+// tick, and that would open a connection to the daemon each time -- an unbounded
+// connect() on the UI thread. The socket existing is enough: sys_server starts
+// dmrd, and without sys_server the socket is not there.
 bool dlna_available(void) { return access(DMRD_BIN, X_OK) == 0 && access(SYSSERVER_SOCKET_PATH, F_OK) == 0; }
 
 const char *dlna_name(void) {

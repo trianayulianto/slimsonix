@@ -1441,8 +1441,6 @@ bool cover_load_for_file(const char *filepath, int box_w, int box_h, cover_fit_t
 }
 
 // A picture that is simply a file, with no track and no folder behind it.
-// AirPlay is the caller: shairport writes the artwork the phone sent to
-// /tmp/cover-<md5>.jpg and reports the path, so there is nothing to look up.
 bool cover_load_image_file(const char *path, int box_w, int box_h, cover_fit_t fit, cover_image_t *out) {
 	memset(out, 0, sizeof(*out));
 

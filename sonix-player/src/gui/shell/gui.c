@@ -16,7 +16,6 @@
 #include "src/gui/nowplaying/chapters.h"
 #include "src/gui/nowplaying/lyricsearch.h"
 #include "src/gui/nowplaying/tagsearch.h"
-#include "src/gui/wireless/airplay.h"
 #include "src/gui/bluetooth/airpodspage.h"
 #include "src/gui/settings/appearance.h"
 #include "src/gui/settings/menustylepage.h"
@@ -655,7 +654,6 @@ void gui_init(gui_config_t *cfg) {
 	btreceiverpage_screen = lv_obj_create(NULL);
 	airpodspage_screen = lv_obj_create(NULL);
 	wifitransfer_screen = lv_obj_create(NULL);
-	airplay_screen = lv_obj_create(NULL);
 	dlna_screen = lv_obj_create(NULL);
 	sonixlink_screen = lv_obj_create(NULL);
 	morepage_screen = lv_obj_create(NULL);
@@ -690,7 +688,6 @@ void gui_init(gui_config_t *cfg) {
 	// page to open on a long press.
 	wifisettings_init(cfg); labels_settle();
 	wifitransfer_page_init(cfg); labels_settle(); // after wifisettings: its "no Wi-Fi" row points there
-	airplay_page_init(cfg); labels_settle();		 // likewise
 	dlna_page_init(cfg); labels_settle();		 // likewise: its "no Wi-Fi" row points there too
 	sonixlink_page_init(cfg); labels_settle();	 // likewise
 	airpodspage_init(cfg); labels_settle();		 // before btaudio: its AirPods row points at this page
@@ -785,7 +782,7 @@ void gui_init(gui_config_t *cfg) {
 		statspage_screen, statslist_screen,
 		wireless_screen,
 		wifisettings_screen,
-		btsettings_screen, btaudio_screen,	 airpodspage_screen, airplay_screen,   streaming_screen,
+		btsettings_screen, btaudio_screen,	 airpodspage_screen, streaming_screen,
 		radiopage_screen,  radiolist_screen, radiosearch_screen,
 		dlna_screen,	   sonixlink_screen,	 morepage_screen,	  metronomepage_screen,
 	};

@@ -902,7 +902,7 @@ static void screen_loaded_cb(lv_event_t *e) {
 	lv_timer_ready(page_timer);
 }
 
-// Like AirPlay and DLNA, leaving the page does not switch the service off: the
+// Like DLNA, leaving the page does not switch the service off: the
 // switch owns that state, the page is only where it lives.
 static void screen_unloaded_cb(lv_event_t *e) {
 	(void)e;

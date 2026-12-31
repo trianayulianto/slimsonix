@@ -52,8 +52,8 @@ bool cover_load_for_file(const char *filepath, int box_w, int box_h, cover_fit_t
 // Same for a folder: only looks at cover.jpg / folder.png / ... inside it.
 
 // A picture given by path, with no track and no folder to search: the file
-// itself is the artwork. AirPlay is the caller -- shairport writes what the
-// phone sent to /tmp/cover-<md5>.jpg and hands over that path.
+// itself is the artwork. The picture viewer and the downloaded covers are
+// the callers.
 bool cover_load_image_file(const char *path, int box_w, int box_h, cover_fit_t fit, cover_image_t *out);
 
 // The same from bytes already in memory, for a picture that has no path of its

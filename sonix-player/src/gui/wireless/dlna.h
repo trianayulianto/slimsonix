@@ -7,7 +7,7 @@
 
 // The DLNA receiver page.
 //
-// Like the AirPlay one: the switch is the feature and the page is only where it
+// The switch is the feature and the page is only where it
 // lives. Switched on, the player appears in the device list of any app that can
 // send music over the network, and stays there after leaving this page.
 //

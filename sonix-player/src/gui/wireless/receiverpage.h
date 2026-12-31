@@ -6,10 +6,10 @@
 #include "lvgl/lvgl.h"
 #include "src/gui/shell/gui.h"
 
-// The AirPlay and DLNA pages are the same shape: a switch, a quiet provider
-// glyph, three metadata lines, a status line and a Wi-Fi row for when there is
-// no network. The polling timer and the screen hooks are shared; only the
-// provider calls and the status wording differ.
+// The page of a network receiver: a switch, a quiet provider glyph, three
+// metadata lines, a status line and a Wi-Fi row for when there is no network.
+// The polling timer and the screen hooks are here; the provider calls and the
+// status wording come from the provider. DLNA is the one there is.
 
 typedef struct receiverpage receiverpage_t;
 
