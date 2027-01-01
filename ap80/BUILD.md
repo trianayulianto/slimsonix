@@ -23,7 +23,8 @@ sudo apt install libtool-bin texinfo libgmp-dev libmpfr-dev libmpc-dev \
                  gtk-doc-tools gettext autopoint libglib2.0-dev-bin gawk bison flex
 ```
 
-Two warnings are expected and harmless: `format-truncation` in `theme.c` and `fonts.c`.
+`format-truncation` warnings are expected and harmless in `theme.c`, `fonts.c`,
+`ytm.c` and `player.c`: text that is too long for its field is cut short.
 
 ## 2. The SD card
 

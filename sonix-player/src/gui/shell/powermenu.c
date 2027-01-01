@@ -90,11 +90,6 @@ static void hide(void) {
 	power_notify_activity();
 }
 
-static void async_show_cb(void *unused) {
-	(void)unused;
-	powermenu_show();
-}
-
 // Both actions flush first: the settings file and the thumbnail cache are
 // written lazily, and a DAP that loses them on every shutdown would be worse
 // than one that takes an extra moment to stop.
