@@ -1842,6 +1842,17 @@ typedef enum {
 	PLAYER_FAILED,	  // no network, or nothing here for this client
 } player_answer_t;
 
+// A play history address, empty when there is none or it does not fit: YouTube
+// refuses one that was cut off.
+static void report_url(const json_doc_t *doc, int root, const char *path, char *out, size_t size) {
+	out[0] = '\0';
+	int tok = json_path(doc, root, path);
+	if (tok >= 0 && json_str(doc, tok, out, size) && strlen(out) >= size - 1) {
+		fprintf(stderr, "ytmusic: play history address longer than %zu characters, not reported\n", size);
+		out[0] = '\0';
+	}
+}
+
 // Asks one client for an itag 251 or 140 with a plain URL. `reason` gets
 // YouTube's own words when there is none.
 static player_answer_t try_player(int index, const char *visitor, const char *video_id, ytm_stream_t *out, char *reason,
@@ -1894,14 +1905,8 @@ static player_answer_t try_player(int index, const char *visitor, const char *vi
 	}
 	// Where to report the play once it starts (ytmstats.c). Absent for
 	// some clients; then the track simply goes unreported.
-	int play = json_path(&doc, root, "playbackTracking.videostatsPlaybackUrl.baseUrl");
-	if (play >= 0) {
-		json_str(&doc, play, out->play_url, sizeof(out->play_url));
-	}
-	int watch = json_path(&doc, root, "playbackTracking.videostatsWatchtimeUrl.baseUrl");
-	if (watch >= 0) {
-		json_str(&doc, watch, out->watch_url, sizeof(out->watch_url));
-	}
+	report_url(&doc, root, "playbackTracking.videostatsPlaybackUrl.baseUrl", out->play_url, sizeof(out->play_url));
+	report_url(&doc, root, "playbackTracking.videostatsWatchtimeUrl.baseUrl", out->watch_url, sizeof(out->watch_url));
 	char state[32] = "";
 	int ps = json_get(&doc, root, "playabilityStatus");
 	json_obj_str(&doc, ps, "status", state, sizeof(state));

@@ -78,6 +78,8 @@ const char *ytm_expected_mime(void);
 #define YTM_TITLE_MAX 200
 #define YTM_NAME_MAX 128
 #define YTM_URL_MAX 2048 // stream addresses: googlevideo URLs run past a kilobyte
+// Play history addresses: past two kilobytes, and ytmstats adds to them.
+#define YTM_REPORT_URL_MAX 3900
 #define YTM_COVER_MAX 512
 #define YTM_ID_MAX 64
 #define YTM_ENTRY_MAX 128
@@ -262,8 +264,8 @@ typedef struct {
 	// player response. Empty when the response carried none. Used by
 	// ytmstats.c to put the track in the account's history; failure there is
 	// silent and never touches playback.
-	char play_url[YTM_URL_MAX];
-	char watch_url[YTM_URL_MAX];
+	char play_url[YTM_REPORT_URL_MAX];
+	char watch_url[YTM_REPORT_URL_MAX];
 } ytm_stream_t;
 
 // Asks where the track is. Blocks. False on error.

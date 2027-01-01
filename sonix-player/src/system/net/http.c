@@ -36,9 +36,15 @@
 
 static __thread char last_error[192];
 
+// YouTube's play history addresses run past two thousand characters. One that
+// is longer than this is refused by url_parse(), never sent cut short, so a
+// buffer for a whole URL is larger than path, host and scheme together.
+#define HTTP_PATH_MAX 4096
+#define HTTP_URL_MAX (HTTP_PATH_MAX + 304)
+
 // URL of the last hop of this thread's last successful request; see
 // http_last_final_url() in http.h.
-static __thread char last_final_url[2600];
+static __thread char last_final_url[HTTP_URL_MAX];
 
 const char *http_last_final_url(void) { return last_final_url; }
 
@@ -96,7 +102,7 @@ static bool checked_content_length(const char *text, long long *out) {
 
 typedef struct {
 	char host[256];
-	char path[2048]; // always starts with '/'
+	char path[HTTP_PATH_MAX]; // always starts with '/'
 	int port;
 	bool secure; // https://
 } url_t;
@@ -761,13 +767,37 @@ static void host_header_value(const url_t *u, char *out, size_t size) {
 	}
 }
 
-// One request/response, no redirect handling. `location` is filled when the
+// How much of a path may go in the log: all but the query, which can carry
+// signed or account-related values.
+static int loggable_path_len(const http_req_t *req, const url_t *u) {
+	return req->content_range ? 0 : (int)strcspn(u->path, "?");
+}
+
+// Removes the Cookie and Authorization lines from a finished request head, in
+// place, and returns its new length.
+static size_t strip_credentials(char *request) {
+	char *out = request;
+	for (const char *line = request; *line;) {
+		const char *end = strchr(line, '\n');
+		size_t len = end ? (size_t)(end - line) + 1 : strlen(line);
+		if (strncasecmp(line, "Cookie:", 7) != 0 && strncasecmp(line, "Authorization:", 14) != 0) {
+			memmove(out, line, len);
+			out += len;
+		}
+		line += len;
+	}
+	*out = '\0';
+	return (size_t)(out - request);
+}
+
+// One request/response, no redirect handling. `credentials` false leaves out
+// the caller's Cookie and Authorization headers. `location` is filled when the
 // status is a redirect. `op`, when present, wraps every blocking phase in the
 // active-operation publication window (§8.5 line 1157) and stops the request
 // at once when the op is cancelled.
 static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *out_len, size_t limit,
 					 int timeout_secs, int *status_out, char *location, size_t location_size, char *err,
-					 size_t err_size, http_op_t *op) {
+					 size_t err_size, http_op_t *op, bool credentials) {
 	const char *method = req->method && req->method[0] ? req->method : "GET";
 	const char *extra_headers = req->extra_headers;
 	bool want_error_body = req->want_error_body;
@@ -807,8 +837,16 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 	// be, and two User-Agent lines are worse than either.
 	bool own_agent = extra_headers && strcasestr(extra_headers, "User-Agent:") != NULL;
 
-	char request[4096];
-	int n = snprintf(request, sizeof(request),
+	// Sized to what goes in it: a long address and a signed-in session's cookie
+	// are thousands of characters each.
+	size_t request_size = strlen(u->path) + strlen(host_header) + strlen(body_headers) +
+						  (extra_headers ? strlen(extra_headers) : 0) + 512;
+	char *request = malloc(request_size);
+	if (!request) {
+		conn_close_op(&conn, op);
+		return false;
+	}
+	int n = snprintf(request, request_size,
 					 "%s %s HTTP/1.0\r\n"
 					 "Host: %s\r\n"
 					 "%s"
@@ -825,8 +863,13 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 	// request would put bytes from past the end of the stack on the wire. It
 	// fits with room today; this check keeps it fitting when someone adds a
 	// longer header.
-	if (n <= 0 || (size_t)n >= sizeof(request) ||
-		!conn_write_all_op(&conn, request, (size_t)n, op)) {
+	bool sent = n > 0 && (size_t)n < request_size;
+	if (sent) {
+		size_t request_len = credentials ? (size_t)n : strip_credentials(request);
+		sent = conn_write_all_op(&conn, request, request_len, op);
+	}
+	free(request);
+	if (!sent) {
 		conn_close_op(&conn, op);
 		return false;
 	}
@@ -859,7 +902,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 	// success is read from the status code, and that code is 204.
 	bool ok_status = status == 200 || (req->allow_empty_body && status >= 200 && status < 300);
 	if (!ok_status && !(want_error_body && status >= 400 && status < 500)) {
-		fprintf(stderr, "http: %s%s -> status %d\n", u->host, req->content_range ? "" : u->path, status);
+		fprintf(stderr, "http: %s%.*s -> status %d\n", u->host, loggable_path_len(req, u), u->path, status);
 		// The status goes into last_error as well as the log, so that a server
 		// that answered by saying no is not reported to the caller as silence.
 		if (!last_error[0]) {
@@ -892,7 +935,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 			if (!checked_content_length(length_text, &claimed)) {
 				// A non-numeric or overflowing length frames nothing: no body
 				// is delivered from it (§8.4, reject before reading).
-				fprintf(stderr, "http: %s%s -> malformed Content-Length\n", u->host, req->content_range ? "" : u->path);
+				fprintf(stderr, "http: %s%.*s -> malformed Content-Length\n", u->host, loggable_path_len(req, u), u->path);
 				conn_close_op(&conn, op);
 				free(body.data);
 				return false;
@@ -916,7 +959,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 				// A wake that ended this read is the caller's deliberate
 				// stop, not a broken response -- and its log stays quiet.
 				if (!http_op_woken_current(op)) {
-					fprintf(stderr, "http: %s%s -> body cut short\n", u->host, req->content_range ? "" : u->path);
+					fprintf(stderr, "http: %s%.*s -> body cut short\n", u->host, loggable_path_len(req, u), u->path);
 				}
 				conn_close_op(&conn, op);
 				free(body.data);
@@ -946,7 +989,7 @@ static bool get_once(const url_t *u, const http_req_t *req, char **out, size_t *
 			}
 			body.used = 0;
 		} else {
-			fprintf(stderr, "http: %s%s -> %d with no body\n", u->host, req->content_range ? "" : u->path, status);
+			fprintf(stderr, "http: %s%.*s -> %d with no body\n", u->host, loggable_path_len(req, u), u->path, status);
 			return false;
 		}
 	}
@@ -991,12 +1034,20 @@ bool http_request(const char *url, const http_req_t *req, char **out, size_t *ou
 	// publishes its hop's outcome, and a new request starts from "not cut".
 	last_truncated = false;
 
-	char current[2600];
+	char current[HTTP_URL_MAX];
 	snprintf(current, sizeof(current), "%s", url);
 
 	// The request changes hop by hop: after a redirect that changes the
 	// method, what gets re-sent is a GET with no body.
 	http_req_t hop_req = *req;
+
+	// The caller's credentials are for the server it named. Once a redirect
+	// leaves that server, or drops from https to http, they stay behind for
+	// the rest of the chain.
+	bool credentials = true;
+	char from_host[sizeof(((url_t *)0)->host)] = "";
+	int from_port = 0;
+	bool from_secure = false;
 
 	for (int hop = 0; hop <= HTTP_MAX_REDIRECTS; hop++) {
 		url_t u;
@@ -1004,12 +1055,21 @@ bool http_request(const char *url, const http_req_t *req, char **out, size_t *ou
 			set_last_error(tr("http_bad_address"), current);
 			return false;
 		}
+		if (hop > 0) {
+			bool upgrade = !from_secure && from_port == 80 && u.secure && u.port == 443;
+			bool same_server = strcasecmp(u.host, from_host) == 0 &&
+							   ((u.secure == from_secure && u.port == from_port) || upgrade);
+			credentials = credentials && same_server;
+		}
+		snprintf(from_host, sizeof(from_host), "%s", u.host);
+		from_port = u.port;
+		from_secure = u.secure;
 
 		int status = 0;
 		char location[2048] = "";
 		char err[192] = "";
 		bool ok = get_once(&u, &hop_req, out, out_len, limit, timeout_secs, &status, location, sizeof(location),
-						   err, sizeof(err), hop_req.op);
+						   err, sizeof(err), hop_req.op, credentials);
 		if (status_out) {
 			*status_out = status;
 		}
@@ -1086,7 +1146,7 @@ static bool stream_open_once(http_stream_t *st, const char *url, int timeout_sec
 	char host_header[300];
 	host_header_value(&u, host_header, sizeof(host_header));
 
-	char request[4096];
+	char request[HTTP_PATH_MAX + 1024];
 	int n = snprintf(request, sizeof(request),
 					 "GET %s HTTP/1.0\r\n" // 1.0: no chunking, no keep-alive to argue about
 					 "Host: %s\r\n"
@@ -1159,7 +1219,7 @@ bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs) {
 	st->fd = -1;
 	clear_last_error();
 
-	char current[2600];
+	char current[HTTP_URL_MAX];
 	snprintf(current, sizeof(current), "%s", url);
 
 	for (int hop = 0; hop <= HTTP_MAX_REDIRECTS; hop++) {
@@ -1172,7 +1232,7 @@ bool http_stream_open(http_stream_t *st, const char *url, int timeout_secs) {
 			return false;
 		}
 
-		char next[2600];
+		char next[HTTP_URL_MAX];
 		if (location[0] == '/') {
 			url_t u;
 			if (!url_parse(current, &u)) {

@@ -226,7 +226,9 @@ static inline bool http_op_published(http_op_t *op, int *fd_out) {
 // Fetches `url` into a freshly malloc'd, NUL-terminated buffer. The caller
 // frees it. `out_len` may be NULL. Redirects (301/302/303/307/308) are
 // followed, up to HTTP_MAX_REDIRECTS, and may cross between http and https in
-// either direction -- which real redirects do constantly.
+// either direction -- which real redirects do constantly. Cookie and
+// Authorization headers are not sent on once a redirect changes host or port
+// or goes from https to http.
 //
 // Returns false on any failure, leaving *out untouched. `limit` caps how much
 // body is kept; a longer response is truncated rather than allowed to eat the

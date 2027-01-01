@@ -27,8 +27,8 @@ static const char CPN_ALPHABET[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQR
 static struct {
 	pthread_mutex_t lock;
 	char path[ARM_SLOTS][512];
-	char play[ARM_SLOTS][YTM_URL_MAX];
-	char watch[ARM_SLOTS][YTM_URL_MAX];
+	char play[ARM_SLOTS][YTM_REPORT_URL_MAX];
+	char watch[ARM_SLOTS][YTM_REPORT_URL_MAX];
 	int next;
 } arms = {.lock = PTHREAD_MUTEX_INITIALIZER};
 
@@ -39,7 +39,7 @@ static struct {
 	bool have_watch;
 	int position;
 	char cpn[CPN_LEN + 1];
-	char watch_url[YTM_URL_MAX];
+	char watch_url[YTM_REPORT_URL_MAX];
 } cur; // GUI thread only
 
 typedef struct {
@@ -170,8 +170,8 @@ static void end_play(void) {
 }
 
 static void start_play(const char *path, unsigned generation) {
-	char play[YTM_URL_MAX];
-	char watch[YTM_URL_MAX];
+	char play[YTM_REPORT_URL_MAX];
+	char watch[YTM_REPORT_URL_MAX];
 	if (!find_arm(path, play, sizeof(play), watch, sizeof(watch))) {
 		return; // not a YouTube Music cache file, or the entry was reused
 	}
@@ -200,8 +200,8 @@ void ytmstats_note_play(const char *path, unsigned generation, bool playing, int
 	} else if (playing && !cur.started) {
 		// A resumed file that arrived armed after it had started: the tick
 		// that first saw it may have been paused.
-		char play[YTM_URL_MAX];
-		char watch[YTM_URL_MAX];
+		char play[YTM_REPORT_URL_MAX];
+		char watch[YTM_REPORT_URL_MAX];
 		if (find_arm(path, play, sizeof(play), watch, sizeof(watch))) {
 			cur.have_watch = watch[0] != '\0';
 			snprintf(cur.watch_url, sizeof(cur.watch_url), "%s", watch);
